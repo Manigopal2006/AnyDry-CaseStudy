@@ -59,7 +59,7 @@ function initial(){
   return {version:2,next:1041,demoOffset:0,ticketDraft:{},tasks:taskTypes.map((type,i)=>({id:'TASK-'+(101+i),type,
     reference:['Daily opening','Job JOB-2082','Machine WM-02'][i],status:'Open',photos:[],draftPhotos:[]})),
     tickets:[],orders:[],audits:{},services:[{id:'WM-02',name:'Washing machine',last:Date.now()-85*86400000,usage:940,threshold:1000,status:'Scheduled'}],
-    finance:{breakEven:false,revenue:180000,operatingCosts:130000,investment:60000,eligibleBase:120000,
+    finance:{breakEven:false,revenue:120000,operatingCosts:70000,investment:60000,eligibleBase:120000,
       overdue:0,invoice:'No invoice due',hold:false},usageReview:'Not reviewed',events:[]};
 }
 function openDB(){
@@ -186,6 +186,8 @@ function today(){
     grid(metric('Yesterday’s net sales',online()?money(18400):'Offline',online()?'Synced 06:10':'Connect to view')+
     metric('Monthly royalty',online()?money(royalty()):'Offline',!online()?'Connect to view':state.finance.breakEven?'Provisional · threshold reached':'Provisional · below break-even')+
     metric('Tasks to complete',open,'Photo evidence required'))+
+    (online()&&(state.finance.legacyReview||state.finance.breakEven||financeSnapshot().ratio>=state.finance.warningRatio)?
+      card('<h2>Investment alert</h2><p>'+esc(state.finance.legacyReview?'Reconciliation required':state.finance.breakEven?'Royalty rule activated.':'Investment recovery is approaching the threshold.')+'</p>'+actions(navButton('Sales & royalty'))):'')+
     card('<h2>Store actions</h2>'+actions(navButton('Tasks')+navButton('Supplies')+navButton('Requests')+navButton('Scorecard')));
 }
 function sales(){
@@ -193,10 +195,10 @@ function sales(){
   return head('Store G05','Sales & royalty','Source is order management and accounts. Last sync 06:10.')+
     grid(metric('29 Dec net sales',money(18400),'Gross '+money(19200)+' less refunds '+money(800))+
     metric('Monthly royalty',money(royalty()),state.finance.breakEven?'Provisional · threshold reached':'Provisional · threshold not reached'))+
-    card('<h2>Statement</h2><p>Example eligible base '+money(state.finance.eligibleBase)+' × contract rate 5% when break-even applies. Accounts confirms the final statement.</p>'+
+    financeProgress()+
+    card('<h2>Statement</h2><p>Eligible sales this month '+money(state.finance.eligibleBase)+' × '+Math.round(state.finance.rate*100)+'% contract rate. Accounts confirms the final statement.</p>'+
     actions(btn('Dispute a figure',"go('Requests')")));
 }
-function royalty(){return state.finance.breakEven?Math.round(state.finance.eligibleBase*0.05):0;}
 function tasks(){
   const rows=state.tasks.map(t=>{
     const photos=t.photos.map(p=>'<div><img src="'+esc(p.url)+'" alt="Task evidence"><small>'+esc(date(p.at))+'</small></div>').join('');
@@ -422,34 +424,28 @@ function confirmOrder(id){
   const o=state.orders.find(x=>x.id===id);if(o&&o.status==='Pending confirmation'){o.status='Confirmed';log('Stock confirmed '+id);changed('Order confirmed.');}
 }
 function accounts(){
+  if(!online())return head('HQ accounts','Royalty & receivables','Connect to view financial information.');
   const f=state.finance;
-  return head('HQ accounts','Royalty & receivables','Contract rules and tax treatment require accounts approval.')+
-    card('<h2>Monthly evaluation</h2><p>Break-even flag '+pill(f.breakEven?'Reached':'Not reached')+'</p><p>Illustrative royalty '+money(royalty())+'</p>'+
-      '<p>Reconciled revenue '+money(f.revenue)+' · operating costs '+money(f.operatingCosts)+' · investment '+money(f.investment)+'</p>'+
-      '<p>Accumulated contribution '+money(f.revenue-f.operatingCosts)+' is compared with the contract threshold.</p>'+
-      '<p>Invoice status '+pill(f.invoice)+'</p>'+
-      actions(btn('Simulate reconciled sales',"simulateSales()")+
-      (f.breakEven&&f.invoice==='Draft for tax review'?btn('Confirm tax review and issue sample',"issueInvoice()",true):'')))+
+  return head('HQ accounts','Royalty & receivables','Accounts reviews the contract rule and tax treatment before issuing an invoice.')+
+    financeProgress()+
+    card('<h2>Monthly royalty</h2><p>Eligible sales '+money(f.eligibleBase)+' · rate '+Math.round(f.rate*100)+'%</p>'+
+      '<div class="metric">'+money(royalty())+'</div><p>Invoice status '+pill(f.invoice)+'</p>'+
+      (f.legacyReview?'<p>Reconcile the imported baseline before issuing.</p>':'')+
+      (f.invoice==='Draft for tax review'?actions(f.closedPeriods[f.period]?
+        btn('Confirm tax review and issue sample','issueInvoice()',true):btn('Close sample month','closeFinancePeriod()',true)):'')+
+      (!f.legacyReview?f.pendingAdjustments.map(a=>'<p>'+esc(a.period)+' adjustment '+money(a.amount)+' requires review.</p>'+
+        actions(btn('Approve sample adjustment',"approveFinanceAdjustment('"+a.period+"')",true))).join(''):'')+
+      Object.entries(f.invoices).map(([period,i])=>line('<b>'+esc(i.id)+' · '+esc(period)+'</b><p>Original '+money(i.amount)+
+        ' · accounted '+money(i.accounted)+'</p>'+i.adjustments.map(a=>'<small>'+esc(a.id)+' · '+money(a.amount)+'</small>').join('<br>'))).join(''))+
+    financeLedger()+
     card('<h2>Overdue policy</h2><form class="form" onsubmit="setOverdue(event)"><label>Days overdue</label>'+
       '<input id="days" type="number" min="0" max="365" value="'+f.overdue+'" required>'+
       '<div class="actions"><button class="primary">Evaluate policy</button></div></form>'+
       '<p>'+pill(f.hold?'Reviewed order hold':'No order hold',f.hold?'red':'')+'</p>'+
       '<p>'+(f.overdue>=7?'Reminder due at day 7.':'Reminder begins at day 7.')+' '+(f.overdue>=30?'Hold review required.':'Hold review begins at day 30.')+'</p>'+
-      (f.overdue>=30&&!f.hold?btn('Approve hold after notice',"approveHold()",true):'')+
-      (f.hold?actions(btn('Release after payment',"releaseHold()")+btn('Approve essential supply exception',"essentialException()")):'')+
+      (f.overdue>=30&&!f.hold?btn('Approve hold after notice','approveHold()',true):'')+
+      (f.hold?actions(btn('Release after payment','releaseHold()')+btn('Approve essential supply exception','essentialException()')):'')+
       (f.exceptionUntil>now()?'<p>'+pill('One essential order exception approved','warn')+'</p>':''));
-}
-function simulateSales(){
-  if(!permitted('hq'))return;
-  const f=state.finance;f.revenue+=25000;f.operatingCosts+=10000;f.eligibleBase+=25000;
-  const reached=f.revenue-f.operatingCosts>=f.investment;
-  if(reached&&!f.breakEven){f.breakEven=true;f.invoice='Draft for tax review';log('Break-even crossed and invoice draft created');}
-  else if(reached&&f.invoice==='Sample invoice INV-001'){log('Later sales queued for statement adjustment');}
-  log('Reconciled sales evaluated');changed('Sample revenue and cost feed updated. Royalty rule evaluated.');
-}
-function issueInvoice(){
-  if(!permitted('hq')||!state.finance.breakEven||state.finance.invoice!=='Draft for tax review')return;
-  state.finance.invoice='Sample invoice INV-001';log('Accounts approved sample invoice');changed('Sample invoice issued in the demo after tax review.');
 }
 function setOverdue(e){e.preventDefault();if(!permitted('hq'))return;state.finance.overdue=Number($('days').value);
   if(state.finance.overdue>=7&&!state.finance.reminded){state.finance.reminded=true;log('Day 7 reminder queued');}
@@ -568,6 +564,7 @@ document.addEventListener('input',e=>{
 function start(){
   ensureBookingState();
   ensureCustodyState();
+  ensureFinanceState();
   render();
   if(online()){scheduleService();sync();}
   window.addEventListener('online',()=>{if(online()){scheduleService();sync();}});
@@ -575,8 +572,8 @@ function start(){
   setInterval(()=>{
     if(!online())return;
     const before=state.events.length;
-    evaluate();const scheduled=scheduleService(),bookingChanged=bookingSweep();
-    if((scheduled||bookingChanged||state.events.length!==before)&&!document.activeElement?.closest('form'))render();
+    evaluate();const scheduled=scheduleService(),bookingChanged=bookingSweep(),financeChanged=financeRefresh();
+    if((scheduled||bookingChanged||financeChanged||state.events.length!==before)&&!document.activeElement?.closest('form'))render();
   },30000);
 }
 (async()=>{

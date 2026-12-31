@@ -1,5 +1,5 @@
-const CACHE='anydry-shell-v4';
-const SHELL=['./prototype.html','./app.js','./booking.js','./custody.js','./index.html'];
+const CACHE='anydry-shell-v5';
+const SHELL=['./prototype.html','./app.js','./booking.js','./custody.js','./finance.js','./index.html'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
 });
