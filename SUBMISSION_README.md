@@ -1,21 +1,22 @@
 # AnyDry Store Desk
 
-Submission by Manigopal for the Founder's Office case.
+Case study submission by Manigopal.
 
 ## Files
 
-Open `index.html` for the submission landing page. Its links work when the complete folder is extracted.
+- `output/pdf/AnyDry_Proposal.pdf` contains the operating proposal, service levels, cost comparison, assumptions and wireframes.
+- `output/pdf/AnyDry_Briefing.pdf` is a timed speaking document for a 4 minute 30 second presentation.
+- `index.html` opens the submission landing page.
+- `prototype.html`, `app.js` and `sw.js` form the interactive prototype. Keep them together.
 
-- `AnyDry_Proposal.pdf` — decision brief, feature plan, wireframes, service levels, integration design, cost comparison and worked example.
-- `AnyDry_Briefing.pdf` — timed speaking document for a 4 minute 30 second presentation.
-- `prototype.html` — interactive browser prototype. Open the file directly in any modern browser; no installation is needed.
+## Explore the prototype
 
-## Demo path
+Extract the ZIP and open `index.html` or `prototype.html` in a modern browser. The main screens work from the extracted folder. Offline caching and persistent browser storage work best when the folder is served over HTTPS or localhost. The service worker caches the app shell after the first visit. Browser restrictions on local files may limit storage.
 
-1. In **Store owner**, open **Sales & royalty**.
-2. Open **Supplies**, submit two packs of hangers.
-3. Open **Requests**, report a stopped washing machine with impact **Store cannot operate**.
-4. Switch to **Company team**. Open the request in **Queue**, assign it and post an update. Confirm the supply order in **Orders**.
-5. Switch back to **Store owner** to see the updates. A resolved request can be confirmed and closed.
+1. As Owner, check Sales & royalty, then approve a central catalog order in Supplies.
+2. Open Tasks and add two or three photos to a task. Select the confirmation and submit. Switch to HQ team and open Quality audit to review submitted evidence.
+3. Use Simulate offline, capture a ticket or task, and reconnect. The local queue syncs and records a receipt. Finance and purchase approval require a connection.
+4. In HQ Control desk, advance the demo clock by eight minutes after creating a P1 ticket to see the regional alert. Assign the ticket and post an update.
+5. Explore Store reviews, Procurement, Accounts and Maintenance. Accounts can simulate reconciled sales, review a hold and approve a temporary essential supply exception. Maintenance can simulate a usage threshold.
 
-All data is fictional and held in memory for the current page session. The prototype demonstrates the interaction; it does not connect to production systems.
+All store records, prices, service targets and actions are illustrative. Role switching is for demonstration. The prototype stores data in the current browser and simulates the server, accounts and inventory. It does not authenticate users, issue tax invoices or send real alerts. Production access control, scheduled jobs, integrations and secure storage are described in the proposal.

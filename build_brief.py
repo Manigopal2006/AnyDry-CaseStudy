@@ -6,6 +6,7 @@ from reportlab.platypus import Paragraph
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from xml.sax.saxutils import escape
+import re
 
 FONT='/System/Library/Fonts/Supplemental/Arial.ttf'
 BOLD='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
@@ -25,6 +26,7 @@ class Page:
         c=self.c;c.setFont(font,size);c.setFillColor(col(color));c.drawString(x,self.h-y-size,s)
     def para(self,x,y,w,s,size=11,leading=16,color=INK):
         s=s.replace('₹','INR ')
+        s=re.sub(r';\s+([a-z])',lambda m:'. '+m.group(1).upper(),s)
         st=ParagraphStyle('p',fontName='Arial',fontSize=size,leading=leading,textColor=col(color),spaceAfter=0)
         p=Paragraph(s,st);_,h=p.wrap(w,1000);p.drawOn(self.c,x,self.h-y-h);return y+h
     def rule(self,x,y,w): self.box(x,y,w,1,LINE,LINE)
@@ -65,8 +67,8 @@ for title,body in [
 ('Owner · daily work','Store home with last sync time and open requests. Sales by date with gross, refunds and net; provisional monthly royalty and break-even status. Order approved consumables from a catalog with quantity and delivery store; track confirmation, dispatch and delivery.'),
 ('Owner · support and knowledge','Report a breakdown with machine ID, impact, description and optional photo. See status, owner and updates; confirm or reopen a resolution. Search current SOPs and training videos, download approved marketing files and read notices.'),
 ('Company · control desk','Queue by priority, age, region and service deadline; assign a named owner, add internal notes or a store facing update, escalate and close. Supply desk confirms stock and dispatch. Content editor publishes versioned files and notices. Accounts can flag disputed figures.'),
-('Launch foundations','Invite only login, store scoped access and company roles; audit changes and exports. Retry failed integrations, show stale data and allow a manual reconciliation queue. Send status notifications with a link back to the record.'),
-('Later · after pilot','Add reorder suggestions from usage, bulk orders, multilingual training, offline draft capture and regional capacity planning. Add AI search over approved SOPs and ticket summaries with source links; a person approves priority and actions. Measure errors before expanding.')]:
+('Launch foundations','Invite only login and enforce store roles on the server. Require photo evidence for key tasks, with offline drafts and sync receipts. Add central catalog approval, usage alerts, royalty review and maintenance scheduling. Retry failed integrations and show stale data. Audit changes and exports.'),
+('Later · after pilot','Add reorder suggestions, bulk orders, multilingual training and regional capacity planning. Add AI search over approved SOPs and ticket summaries with source links. A person approves priority and actions. Measure errors before expanding.')] :
     y=p.section(y,title,body)
 end()
 p=start(3,'Main screens','Wireframes · illustrative data')
@@ -93,11 +95,11 @@ y=121
 y=p.section(y,'1 · Capture and route','Generate a unique ID and timestamp; attach store, category, impact and evidence. Route supplies to the supply desk, finance to accounts and breakdowns to equipment support. Rules suggest priority; the desk can change it with a reason. A named owner accepts the item.')
 y=p.section(y,'2 · Work and communicate','New → Assigned → In progress → Resolved → Closed. Waiting on vendor or store is visible with a next update time. Record each status change, actor and timestamp. Notify the owner on assignment and the store on meaningful updates. An order has its own fulfilment status; create a linked ticket only for exceptions.')
 p.text(42,y,'3 · Service targets',14,'ArialB',GREEN);y+=23
-for i,(a,b,d) in enumerate([('P1 · Store stopped','15 min response','4 h workaround target'),('P2 · Capacity reduced','4 business h response','1 business day target'),('P3 · Routine question','1 business day response','3 business days target')]):
+for i,(a,b,d) in enumerate([('P1 · Store stopped','15 min response','4 h workaround target'),('P2 · Capacity reduced','4 business h response','1 business day target'),('P3 · Customer complaint','1 business day response','3 business days target'),('P4 · Routine request','2 business days response','5 business days target')]):
     p.box(42,y,W-84,39,LIGHT if i%2==0 else WHITE,LINE)
     p.text(51,y+5,a,10,'ArialB');p.text(51,y+20,b,9,'Arial',MUT);p.text(300,y+13,d,9,'ArialB',GREEN);y+=39
 y+=12
-y=p.para(42,y,W-84,'P1 runs 24×7 with an on-call rota; P2/P3 use 09:00–18:00 IST, Mon–Sat, excluding published holidays. Response means a human acknowledgement. Resolution targets are provisional; parts may take longer. Escalate at 50% of the response window and at breach to the desk lead; update P1 hourly. Do not pause response clocks. Log approved vendor waits and report both elapsed and active resolution time.',10.5,15)+15
+y=p.para(42,y,W-84,'P1 runs 24×7 with an on-call rota. P2–P4 use 09:00–18:00 IST, Mon–Sat, excluding published holidays. Response means a human acknowledgement. A server worker checks deadlines every minute. At half the response window without human action, notify the regional manager and desk lead automatically. Retry failed alerts. Escalate breaches and unresolved cases at half the resolution target. Update P1 hourly. Response clocks never pause. Log vendor waits and report elapsed and active resolution time.',10.5,15)+15
 y=p.section(y,'4 · Verify and close','Record the fix and evidence, then ask the store to confirm. If silent, remind after one business day and auto-close after two; reopen within seven days if the issue recurs. For P1, desk lead verifies restoration before closure. Review breaches and repeat failures weekly.')
 end()
 p=start(5,'System boundaries','Integration and controls')
@@ -110,12 +112,12 @@ y=p.section(y,'Failure handling','Use an integration worker with retries, a dead
 end()
 p=start(6,'Build or buy','Cost and recommendation')
 y=121
-y=p.section(y,'Recommend · custom portal + Zoho Desk','Use a small responsive portal and integration service for sales and supply workflows; use Zoho Desk for ticket assignment, escalation and the company queue. Validate API access, tenant isolation and whether franchise portal access incurs extra licensing before contracting. Keep a vendor ID mapping so the ticket system can be replaced.')
-y=p.section(y,'Indicative costs · INR, excluding GST','Planning estimates, not vendor quotes. Assume 1,000 stores eventually, 10 company agents, existing order/inventory/accounts APIs and no historical migration. Build costs include design, integration and rollout; run costs include hosting and maintenance, excluding support salaries and messaging fees.')
-for a,b in [('Hybrid · recommended','₹6–10L build; ₹45–90k/month run + ₹14k/month Desk'),('Custom end to end','₹10–16L build; ₹95k–1.9L/month run'),('Buy first · Desk + connectors','₹4–7L setup; ₹45–90k/month run + ₹14k/month Desk; limited bespoke workflows')]:
+y=p.section(y,'Recommend · custom portal + Zoho Desk','Use a responsive portal and integration service for store workflows. Use Zoho Desk for tickets and the company queue. Validate API access, tenant isolation and franchise access fees before contracting. Keep a vendor ID mapping so the ticket system can be replaced.')
+y=p.section(y,'Indicative costs · INR, excluding GST','Planning estimates. Assume existing APIs, 10 company agents and no migration. Controls add INR 3–6L build and INR 20–45k/month for evidence storage, rules and monitoring. Run costs exclude staff, site visits, AMC and messaging.')
+for a,b in [('Hybrid · recommended','₹9–16L build; ₹65–135k/month run + ₹14k/month Desk'),('Custom end to end','₹13–22L build; ₹1.15–2.35L/month run'),('Buy first · Desk + connectors','₹7–13L setup; ₹65–135k/month run + ₹14k/month Desk; limited bespoke workflows')]:
     p.box(42,y,W-84,54,LIGHT,LINE,5);p.text(52,y+5,a,11,'ArialB',GREEN);p.para(52,y+21,W-104,b,10,13);y+=60
 y+=4
-y=p.para(42,y,W-84,'12-month indicative totals: hybrid ₹13.1–22.5L; custom ₹21.4–38.8L; buy first ₹11.1–19.5L. Totals = setup + 12 × monthly run and listed license. Buy first may need additional portal licenses; obtain a quote. Hybrid assumes no extra external seat fees. At 18 agents, Desk rises to ₹25,200/month; add about ₹1.34L/year versus 10 seats.',10,14)+12
+y=p.para(42,y,W-84,'12-month totals: hybrid ₹18.5–33.9L; custom ₹26.8–50.2L; buy first ₹16.5–30.9L. Totals include setup and 12 months of run and listed licenses. Confirm external seat fees. At 18 agents, Desk rises to ₹25,200/month; add about ₹1.34L/year. Budget regional coverage and audit staff separately.',10,14)+12
 y=p.para(42,y,W-84,'Price anchors: Zoho Desk Professional ₹1,400/user/month billed annually; 10 agents = ₹14,000/month. Supabase Pro starts at US$25/month for one micro project; production compute, storage and extra environments can increase cost. Retool Business lists US$50/builder and US$15/internal user per month billed annually, plus metered external use; external pricing needs validation. These are alternatives, not additive to the estimates.',10,14)+10
 p.para(42,y,W-84,'Sources (checked 31 Dec 2026): <link href="https://www.zoho.com/desk/pricing.html" color="#17614F">Zoho Desk pricing</link> · <link href="https://supabase.com/pricing" color="#17614F">Supabase pricing</link> · <link href="https://retool.com/pricing" color="#17614F">Retool pricing</link>. Budget ranges are my assumptions; get written quotes before approval.',9,13,MUT)
 end()
@@ -124,8 +126,42 @@ y=121
 y=p.section(y,'09:00 · Check yesterday','Manish opens G05. The home card links to 29 Dec: ₹19,200 gross minus ₹800 refunds = ₹18,400 net. December royalty is ₹0 provisional because accounts has not marked break-even. He can dispute a figure with its date and order reference.')
 y=p.section(y,'09:05 · Order hangers','He selects hangers, two packs of 100, and confirms G05. The portal returns PO-1042 as pending. The supply desk checks stock and confirms; the owner sees the expected dispatch and delivery once inventory reports them. A shortage triggers a choice of backorder or partial shipment.')
 y=p.section(y,'09:18 · Report a stopped washer','He selects WM-02, “store cannot operate”, and describes the stoppage. REQ-1043 is created as suggested P1. Equipment support receives the alert, accepts ownership and sends a next update. The store sees the timeline. After restoration, the lead verifies the fix and Manish confirms closure.')
-y=p.section(y,'Rollout · 10–12 weeks assumed','Weeks 1–2: map data and contracts, baseline request volume, agree service coverage. Weeks 3–6: build owner flows and desk integration. Weeks 7–8: pilot with five stores, reconcile sales and exercise P1 escalation. Weeks 9–12: fix issues, expand to 25 then 100 stores; expand further only after the pilot targets hold for two weeks.')
-y=p.section(y,'Assumptions to confirm','One primary owner per store at launch; staff roles can follow. Existing systems expose stable IDs and APIs or exports. Accounts supplies break-even flags and royalty rules. A staffed P1 rota exists. Costs exclude hiring and tax. If APIs or rota are missing, delay expansion and revise the budget.')
+y=p.section(y,'Rollout · 12–16 weeks assumed','Weeks 1–2: map data and contracts, baseline demand and agree service coverage. Weeks 3–8: build workflows, controls and integrations. Weeks 9–10: pilot with five stores, reconcile sales and exercise offline sync and P1 escalation. Weeks 11–16: fix issues, expand to 25 then 100 stores. Expand further after targets hold for two weeks.')
+y=p.section(y,'Assumptions to confirm','Each store has an owner and staff roles at launch. Existing systems expose stable IDs and APIs or exports. Accounts supplies break-even rules and contract terms. A staffed P1 rota exists. Costs exclude hiring and tax. If APIs or rota are missing, delay expansion and revise the budget.')
+end()
+p=start(8,'Quality controls','Evidence and monthly scorecard')
+y=121
+y=p.section(y,'Photo gates','Create opening tasks daily, luxury tasks per eligible garment job and filter tasks on the approved maintenance schedule. Require 2–3 photos per task. Record store, job or machine ID, operator, capture time and server receipt time. Close after upload validation. Show pending sync on the device. Avoid faces, names and labels. Use approved safety procedures.')
+y=p.section(y,'Weekly audit of 5% of stores','Each week, randomly select 5% of active stores across regions using a server generated seed. Review one completed task per selected store, rotating task types. At 1,000 stores this means 50 reviews. At 3 minutes each, allow 2.5 HQ hours per week. Review risk alerts separately and record why they were selected.')
+y=p.section(y,'Monthly score out of 100','Turnaround earns up to 35 points, based on the share of garments returned within the promised window. Complaints or rewashes earn up to 30 points using 30 × [1 − min(rate / 10%, 1)]. Opening completion earns up to 20 points. Stock availability earns up to 15 using 15 × [1 − min(stockout SKU-days / monitored SKU-days / 10%, 1)].')
+y=p.section(y,'Example and safeguards','At 90% on time, 2% complaint or rewash rate, 95% opening completion and 1% stockout days, the score is 31.5 + 24 + 19 + 13.5 = 88. Count a garment once in the complaint or rewash numerator. Define the promise by service type and order acceptance time. Missing or low volume data gives a provisional score for review.')
+y=p.section(y,'Action on the bottom 10%','Rank comparable stores with sufficient data each month. Flag the bottom decile for regional review, coaching or an in person mystery audit. Review ties, new stores and seasonality. Record findings and follow up dates. A photo proves submission, not quality. Reject unclear evidence and request a fresh capture.')
+end()
+p=start(9,'Margin controls','Procurement and royalties')
+y=121
+y=p.section(y,'Central catalog','Publish approved core SKUs, pack sizes, landed prices, availability and delivery estimates. Only an owner can approve an order. Server validation rejects unapproved SKUs. Track supply gross margin as (net selling price − landed cost) / net selling price. A pack sold at INR 240 with INR 180 landed cost gives 25%. Review store affordability and price history. Log approved supply exceptions with an expiry and receipt.')
+y=p.section(y,'Compare consumption with output','Use opening stock + receipts + transfers in − closing stock − transfers out − recorded waste to estimate consumption. Compare with POS garment count and service mix using SKU specific standards. Flag variance above 20% for two periods after a minimum volume check. The threshold is a pilot assumption. Request a stock count and investigate before drawing conclusions.')
+y=p.section(y,'Example · 1,000 garments','If the standard is one polybag per garment, 1,000 bags are expected. An order for 400 alone proves little. If opening stock is 600, receipts are 400 and closing stock is zero, estimated use is 1,000. If opening stock was zero, investigate the 600 bag gap, transfers, waste and data quality. Solvent standards must reflect machine and service mix.')
+y=p.section(y,'Break-even and billing','Accounts defines contract break-even and the eligible royalty base. Evaluate the rule monthly using reconciled data and store the rule version. When the threshold is crossed, apply the contract effective date and rate. Create a draft GST invoice in the accounting system. Accounts validates tax treatment and any applicable e-invoice requirements before issue.')
+y=p.section(y,'Overdue payments','Send a reminder at 7 days overdue. At 30 days, flag for a contractual order hold after notice and review. Record disputes and payment reconciliation. A regional lead can approve a time limited essential supply exception. Release the hold when accounts confirms payment. Track arrears and exceptions in the company queue.')
+y=p.section(y,'Margin review','Track supply gross profit after freight and returns, royalty collection and overdue balance, stockout days and maintenance cost per garment. Compare store contribution after consumables and service costs. Review price changes with franchise owners and watch for falling order fulfilment or rising complaints.')
+end()
+p=start(10,'Store and HQ controls','Access, offline work and maintenance')
+y=121
+y=p.section(y,'Role permissions','Store staff can submit task photos, mark checklists and raise tickets. Owners can view their store sales and royalties and approve catalog orders. Regional managers see assigned stores and escalations. Accounts controls invoices. Enforce permissions in the API and database on every action. Log approvals and access changes.')
+y=p.section(y,'Offline capture','Cache the app shell and assigned checklists after first sign in. Save ticket and photo drafts in a local queue with a unique client ID. Show pending sync and retry when connectivity returns. The server deduplicates IDs, checks permissions and returns a receipt. Keep tasks pending until the server validates all photos. Surface conflicts for review.')
+y=p.section(y,'Protect local data','Keep financial data and order approval online. Limit cached data to the signed in store, expire it after seven days and clear it on sign out. Use device security and encrypted storage where supported. If credentials expire, require sign in before sync. A lost device needs session revocation and a managed wipe where available. Show the regional contact for urgent offline incidents.')
+y=p.section(y,'Preventive maintenance','Register each machine with its service interval, last service and usage counter where available. Create an assigned service task at the earlier of the usage threshold or quarterly due date. The regional team confirms the AMC booking and records completion evidence. Escalate overdue service and keep breakdowns on the priority queue.')
+y=p.section(y,'Rollout checks','Pilot photo capture on low bandwidth devices and test offline replay and duplicate submissions. Review audit agreement, stock variance false positives, overdue holds and service completion weekly. Validate the claimed repair cost multiplier with actual invoices before using it in savings forecasts.')
+end()
+p=start(11,'Control screens','Additional wireframes · illustrative data')
+wire(42,121,ww,170,'08  TASK EVIDENCE',[('TASK','Opening readiness · G05'),('EVIDENCE','[Photo 1] [Photo 2] [+ Photo]'),('STATUS','Pending sync · 2 of 3 photos'),('ACTION','[Submit evidence]')])
+wire(42+ww+gap,121,ww,170,'09  WEEKLY AUDIT',[('SAMPLE','50 of 1,000 stores · week of 28 Dec'),('EVIDENCE','G05 · capture and receipt times'),('FINDING','Accept / request fresh evidence'),('ACTION','[Save review]')])
+wire(42,303,ww,170,'10  STORE SCORECARD',[('SCORE','88 / 100 · monthly'),('DRIVERS','Turnaround 31.5 / 35 · complaints 24 / 30'),('CONTINUED','Opening 19 / 20 · stock 13.5 / 15'),('ACTION','[View regional review]')])
+wire(42+ww+gap,303,ww,170,'11  PROCUREMENT DESK',[('CATALOG','Approved SKU · price · stock'),('VARIANCE','Usage vs POS output · 2 periods'),('EXCEPTION','Request stock count and explanation'),('ACTION','[Review] [Record decision]')])
+wire(42,485,ww,170,'12  ACCOUNTS',[('MONTH','Break-even flag · contract version'),('BILLING','Draft invoice → tax review → issue'),('ARREARS','Day 7 reminder · day 30 review'),('ACTION','[Approve hold] [Essential exception]')])
+wire(42+ww+gap,485,ww,170,'13  MACHINE REGISTER',[('MACHINE','WM-02 · G05'),('DUE','90 days or 1,000 cycles'),('WORK','AMC task assigned to regional team'),('ACTION','[Book service] [Record completion]')])
+p.para(42,684,W-84,'Offline flow · Save drafts on the device → queue evidence and tickets → sync with a unique ID → show the server receipt. Sales and purchase approval require a connection.',11,16,MUT)
 end()
 c.save()
 
@@ -146,9 +182,9 @@ c.showPage()
 p=Page(c,W,H);p.base(2,'The 4:30 briefing','Speaking document · 2 of 2')
 y=125
 for title,body in [
-('2:35–3:20  /  How it scales','The company works exceptions by impact and deadline. P1 gets an on-call response; routine questions use business hours. We track acknowledgement, resolution and breaches separately. Orders keep their own fulfilment status. If stock fails, the linked exception goes to the supply desk. Sales come from order management, stock from inventory and the royalty rule from accounts. Stale feeds are visibly marked.'),
-('3:20–4:00  /  The investment','I recommend a custom portal with Zoho Desk for tickets. The planning range is INR 6–10 lakh to build, then INR 45–90 thousand a month for hosting and maintenance plus Desk seats. Ten Professional seats are listed at INR 14 thousand a month. At 1,000 stores, my rough demand model suggests 18 agents, so the seat budget rises. We need to confirm API access and external user licensing before committing.'),
-('4:00–4:30  /  The next decision','Pilot with the five stores for two weeks. Measure portal adoption, response times and the share of work completed without an agent. Reconcile sales daily and run a breakdown drill. Expand to 25 and then 100 stores only when the desk can meet its targets. The first decision is to validate the integrations and on-call coverage with the operations and accounts leads.')]:
+('2:35–3:20  /  Quality and margin','Opening, luxury treatment and filter cleaning require two or three photos. HQ reviews one task at each of 5% of stores weekly. The monthly score combines turnaround, complaints, opening completion and stockouts. The bottom tenth gets regional review. Central orders use approved SKUs. Compare actual stock movement with garment output before investigating a variance. Half an untouched response window triggers regional escalation.'),
+('3:20–4:00  /  The investment','I recommend a custom portal with Zoho Desk. With these controls, plan INR 9–16 lakh to build, then INR 65–135 thousand monthly plus Desk seats. Ten Professional seats cost INR 14 thousand monthly at the listed annual rate. At 1,000 stores the demand estimate suggests 18 agents. Confirm licensing, staffing and API access before committing.'),
+('4:00–4:30  /  The next decision','Owners approve purchases and see royalties. Staff capture tasks and tickets offline, with receipts on sync. Accounts validates invoices and reviews overdue holds. Schedule machine servicing before it falls due. Pilot with five stores, exercise the breakdown and offline flows, then expand to 25 and 100 when service targets hold.')]:
     y=p.section(y,title,body)
 p.para(42,y+8,W-84,'Timing is approximate. The proposal contains the full feature split, wireframes, service targets, assumptions and cost comparison.',10,14,MUT)
 c.showPage();c.save()
