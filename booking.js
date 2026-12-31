@@ -245,7 +245,7 @@ function myBookings(){
     card('<h2>Communication preferences</h2><p>Booking updates use your verified contact. Marketing is optional.</p>'+
       '<label class="check"><input type="checkbox" '+(c.marketing?'checked':'')+' onchange="bkMarketing(this.checked)"> Receive marketing messages</label>')+
     card('<h2>Service issues</h2>'+(state.tickets.filter(t=>t.customer===bkCustomer).map(t=>
-      line('<b>'+esc(t.id)+'</b> '+pill(t.status)+'<p>'+esc(t.update)+'</p>')).join('')||'<p class="muted">No complaints linked to this account.</p>'))+
+      line('<b>'+esc(t.id)+'</b> '+pill(t.status)+'<p>'+esc(t.update)+'</p>'+ticketFollowupActions(t))).join('')||'<p class="muted">No service issues linked to this account.</p>'))+
     customerGarments()+bkComplaintForm();
 }
 function bkComplaintForm(){

@@ -27,6 +27,28 @@ The prototype uses fictional data. Open the HTML with the JavaScript files in th
 7. **Control supply and maintenance.** Lock core consumables to the central catalog. Compare stock movement with garment output and service mix. Investigate sustained variance after reconciling opening stock, receipts, transfers and waste. Schedule AMC work at the earlier of the service interval or usage threshold.
 8. **Recover investment and bill royalties.** Compare cumulative reconciled net operating cash with approved investment. Alert the owner and accounts at 90% recovery. Under the example contract, activate royalties when recovery exceeds 100%. Accrue eligible sales from the crossing entry, then create a monthly invoice draft for tax review. Preserve issued invoices and review adjustments after reversals.
 9. **Manage bookings and customers.** Reserve both intake windows and processing capacity before confirming a visit. When a window is full, offer an opt-in waitlist. Match the oldest eligible request to a suitable time or nearby store within the customer’s chosen radius. Hold an offer for ten minutes. Keep an existing booking until the customer accepts its replacement. Link bookings, complaints and consent in the CRM.
+10. **Resolve application errors.** Offer a safe next step for connectivity loss, failed uploads, expired sessions and uncertain order status. Keep drafts and request IDs intact. If recovery fails, create a ticket with optional, sanitized diagnostics and the actions already tried.
+
+### Ticketing and assisted resolution
+
+Log portal, phone and approved messaging requests in the same queue. Preserve the original received time and give the requester a tracking ID. Assign by category and impact. The desk records reasons for priority changes, maintains the next update time and links duplicate incidents. A duplicate closes after the linked incident is resolved.
+
+For portal errors, use the following recovery rules.
+
+| Error | Safe first action | Escalation |
+|---|---|---|
+| Offline sync | Retry the durable queue after reconnection and check receipts | Keep unsynced work and create a ticket if retries fail |
+| Photo upload | Resume the saved evidence and check the task receipt | Send the task ID and error code with permission |
+| Expired session | Sign in again and recheck store access | Route repeated failures to application support |
+| Order timeout | Look up the original request ID before retrying | Reconcile unknown status before authorising another order |
+| Validation or access denial | Correct highlighted fields or request a role review | Escalate repeated failures without bypassing permissions |
+| Version conflict | Compare the saved draft with the latest record | Ask the owner to resolve conflicting changes |
+| Rate limit or unavailable read | Respect the retry window and show stale data | Escalate sustained failures with the trace reference |
+| Screen failure | Preserve drafts, reopen the safe screen and ask the user to confirm | Link repeated failures to a known incident |
+
+Production retries use bounded backoff. Mutations use idempotency keys. A support agent sees the error code, release, browser family and attempted steps when the requester shares them. Exclude credentials, raw form contents and full URLs. Match the code to a versioned runbook. Optional AI can retrieve approved guidance and draft a reply for human review.
+
+Resolve with evidence and a resolution type. Ask the requester to confirm. Remind after one business day and close after two if silent. A recurrence within seven days creates a linked follow-up with its own service clock. Track recovery rate, repeat errors, reopened tickets and service target breaches.
 
 ### Launch and later phases
 
@@ -60,7 +82,7 @@ I recommend a responsive Next.js portal with Supabase Auth, Postgres and private
 | Fully custom | INR 15–26 lakh | INR 1.30–2.70 lakh | INR 30.6–58.4 lakh |
 | Desk and connectors first | INR 9–17 lakh | INR 80–170k + 14k Desk | INR 20.3–39.1 lakh |
 
-These are planning estimates excluding GST. The hybrid estimate includes basic CRM, scheduling, evidence storage, rules and monitoring. It assumes existing APIs and ten Desk agents. It excludes support salaries, site visits, AMC, messaging charges and optional CRM licenses. At 18 Desk agents, add about INR 1.34 lakh per year. Validate external seat fees and production hosting costs with vendors.
+These are planning estimates excluding GST. The hybrid estimate includes basic CRM, scheduling, evidence storage, rules, monitoring and guided error recovery. It assumes existing APIs and ten Desk agents. It excludes support salaries, site visits, AMC, messaging charges and optional CRM or AI licenses. At 18 Desk agents, add about INR 1.34 lakh per year. Validate external seat fees and production hosting costs with vendors.
 
 Public price anchors checked on 31 December 2026
 
@@ -75,6 +97,8 @@ Public price anchors checked on 31 December 2026
 Download and open the [portable prototype](output/AnyDry_Prototype.html) in a browser. The [modular version](prototype.html) also supports an offline app shell when hosted over HTTPS. Switch between Owner, Store staff, HQ team and Customer to explore the workflows.
 
 For a quick demo, open Customer, opt into nearby offers and join the full G05 morning window’s waitlist. Review the offer in My bookings. In HQ team, Accounts can simulate reconciled cash entries, show the recovery warning and activate the royalty. The [walkthrough](SUBMISSION_README.md) covers the other screens.
+
+Open App help as an owner or store staff member to simulate a client error. Try the guided recovery, then create a support ticket with or without diagnostics. HQ can review the linked context in Control desk.
 
 The prototype is a local simulation. It does not authenticate users, send messages, issue tax invoices or connect to Zoho. A public prototype URL still needs hosting. The submission ZIP contains the files needed to share and run it.
 

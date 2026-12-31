@@ -219,6 +219,30 @@ wire(42,303,ww,170,'22  ACCOUNTS REVIEW',[('RULE','Recovery v1 · above 100%'),(
 wire(42+ww+gap,303,ww,170,'23  CORRECTION',[('EVENT','Crossing entry reversed'),('IMPACT','Royalty recalculated'),('ISSUED','Original invoice retained'),('ACTION','[Review credit or debit]')])
 p.para(42,505,W-84,'The owner sees recovery progress and the calculation. Accounts sees the reconciled entries, alerts and invoice history. The prototype can simulate a warning, a crossing and a reversal.',11,16,MUT)
 end()
+p=start(19,'Ticketing policy','Intake, ownership and closure')
+y=121
+y=p.section(y,'One record per request','Accept requests from the portal, phone and approved messaging channels. A desk agent logs phone and message requests with the original received time. Assign a store, category, impact, priority and unique ID. Return a receipt and a link to the requester. Link related incidents while preserving each requester’s updates.')
+y=p.section(y,'Triage by impact','P1 covers a stopped store or critical quality risk. P2 covers reduced capacity or recurring quality failures. P3 covers an individual complaint or normal breakdown. P4 covers routine questions. The desk validates priority and records the reason for any change. Escalate suspected security incidents to the restricted security lead.')
+y=p.section(y,'Ownership and deadlines','A named desk accepts the ticket. At half the response target without a human acknowledgement, alert the regional manager and desk lead. Track the resolution target and next update time separately. Escalate missed updates and breaches. Reassignment never resets the original response clock.')
+y=p.section(y,'Work, verify and close','Record actions, owner, timestamps, workaround and the next update. For portal errors, select a resolution type and record evidence. A duplicate can close after the linked incident is resolved. Ask the requester to confirm. Remind after one business day and close after two if silent. Allow a linked follow-up within seven days.')
+y=p.section(y,'Review the system','Track volume by category, first response and resolution attainment, reopen rate, repeat incidents and self-service recovery. Review P1 breaches daily and recurring defects weekly. Record root cause and a product owner for systemic fixes. Keep an audit trail of priority changes and closure decisions.')
+end()
+p=start(20,'Client error recovery','Guided resolution and escalation')
+y=121
+y=p.section(y,'Detect and explain','Classify connectivity loss, failed photo uploads, expired sessions, order timeouts and unexpected screen errors. Show a plain language message, saved work status and a safe next step. Capture a bounded error code, app version, screen, browser family, network state and random trace ID.')
+y=p.section(y,'Recover safely','Retry read requests with bounded backoff. Queue drafts until connectivity returns. Check operation status by idempotency key before retrying an order or payment. Resume photo uploads from saved evidence. Require fresh sign in for expired sessions. Never clear unsynced work as a first step.')
+y=p.section(y,'Handle browser and API responses','Show field errors next to the input. For access denial, verify the role and request approval. For a version conflict, compare changes before saving. Respect retry instructions for rate limits. Use a safe fallback screen after a crash and flag repeated failures to the product team.')
+y=p.section(y,'Augment the desk','Show a versioned runbook matched to the error code and the actions already tried. If guidance fails, create a ticket with the requester’s chosen diagnostics. The desk sees the trace and suggested next step. Optional AI can retrieve approved runbooks and draft a reply. A human verifies the source and approves actions.')
+y=p.section(y,'Protect diagnostics','Exclude passwords, tokens, customer names, raw form contents and full URLs. Ask before attaching optional diagnostics. Restrict access by role and store. Deduplicate repeated errors by code, release and screen within 15 minutes. Start with seven days for unlinked local diagnostics and 30 days for server diagnostics. Review retention with the privacy owner.')
+y=p.section(y,'Example · order response lost','The owner checks the existing order by its request ID. If inventory already received it, show the same purchase order. If status remains unknown, keep the draft and escalate. The desk reconciles the original request before authorising a retry. Close only after the owner verifies the result.')
+end()
+p=start(21,'Support screens','Wireframes · illustrative data')
+wire(42,121,ww,170,'24  APP HELP',[('ERROR','ORDER_TIMEOUT · response lost'),('STATUS','Order status unknown'),('ACTION','[Check original request]'),('FALLBACK','[Create support ticket]')])
+wire(42+ww+gap,121,ww,170,'25  GUIDED RECOVERY',[('RESULT','PO-1044 already received'),('RETRY','No second order created'),('TRACE','Random reference ID'),('ACTION','[Confirm recovered]')])
+wire(42,303,ww,170,'26  SUPPORT TICKET',[('IMPACT','P2 · capacity reduced'),('DIAGNOSTICS','[ ] Share safe error context'),('DETAIL','Describe the action attempted'),('ACTION','[Submit request]')])
+wire(42+ww+gap,303,ww,170,'27  HQ RESOLUTION',[('CONTEXT','Code, release, browser, attempts'),('GUIDE','Approved runbook and source'),('OUTCOME','Verify restored service'),('ACTION','[Resolve] [Link incident]')])
+p.para(42,501,W-84,'The prototype simulates error codes and recovery. Production requires authenticated status checks, an error collector and a versioned runbook library. Diagnostic sharing is optional.',11,16,MUT)
+end()
 c.save()
 
 # A timed speaking document: approximately 500 words, designed for a 4:30 slot.
@@ -239,7 +263,7 @@ p=Page(c,W,H);p.base(2,'The 4:30 briefing','Speaking document · 2 of 2')
 y=125
 for title,body in [
 ('2:20–3:15  /  Booking and customer service','A customer wants four garments cleaned at G05. The morning window is full. If the customer opts in, we hold a suitable G06 window for ten minutes. The customer sees the price and ready date before accepting. We reserve processing capacity too. Existing bookings stay in place until a replacement is accepted. The CRM links bookings, complaints and consent to one customer record.'),
-('3:15–3:55  /  Quality and margin','Scan garments at each stage and require a passed quality check before handover. Photo gates cover opening, luxury treatment and filter cleaning. HQ samples 5% of stores weekly. The monthly score flags the bottom tenth for review. Central orders and stock reconciliation protect supply margins. Untouched tickets escalate at half the response window.'),
+('3:15–3:55  /  Quality and margin','Scan garments at each stage and require a passed quality check before handover. Photo gates cover opening, luxury treatment and filter cleaning. HQ samples 5% of stores weekly. The monthly score flags the bottom tenth for review. Central orders and stock reconciliation protect supply margins. Untouched tickets escalate at half the response window. Check the original order ID before retrying a lost response.'),
 ('3:55–4:30  /  The investment and pilot','I recommend a custom portal with Zoho Desk. Plan INR 11–20 lakh to build and INR 80–170 thousand monthly plus Desk seats. Pilot with five stores. Check booking promises, offline sync and P1 response before expanding. Confirm licensing, staffing and API access first.')]:
     y=p.section(y,title,body)
 p.para(42,y+8,W-84,'Timing is approximate. The proposal contains the full feature split, wireframes, service targets, assumptions and cost comparison.',10,14,MUT)

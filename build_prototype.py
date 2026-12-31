@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 html = (ROOT / "prototype.html").read_text()
-for name in ("booking.js", "custody.js", "finance.js", "app.js"):
+for name in ("booking.js", "custody.js", "finance.js", "client_support.js", "app.js"):
     script = (ROOT / name).read_text()
     if name == "app.js":
         script = script.replace(

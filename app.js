@@ -106,7 +106,15 @@ function sync(){
 function evaluate(){
   let changed=false;
   for(const t of state.tickets){
-    if(!t.received || ['Closed','Resolved'].includes(t.status))continue;
+    if(t.status==='Resolved'&&t.resolvedAt){
+      if(now()>=businessAdd(t.resolvedAt,1080)){
+        t.status='Closed';t.closedAt=now();log('Closed after confirmation window '+t.id);changed=true;
+      }else if(now()>=businessAdd(t.resolvedAt,540)&&!t.confirmationReminder){
+        t.confirmationReminder=true;log('Confirmation reminder '+t.id);changed=true;
+      }
+      continue;
+    }
+    if(!t.received || t.status==='Closed')continue;
     const policy=sla[t.priority], halfway=deadline(t,policy.response/2);
     if(!t.firstTouch && now()>=halfway && !t.escalated){
       t.escalated=true;t.escalatedAt=now();log('Regional manager alerted for '+t.id);changed=true;
@@ -135,9 +143,9 @@ function metric(label,value,sub){return '<div class="card"><small>'+esc(label)+'
 const grid = s => '<div class="grid">'+s+'</div>';
 const actions = s => '<div class="actions">'+s+'</div>';
 const line = s => '<div class="line">'+s+'</div>';
-const rolePages={owner:['Today','Sales & royalty','Tasks','Supplies','Requests','Scorecard','Maintenance','Bookings','Garment tracking','Customer CRM','Library'],
-  staff:['Today','Tasks','Requests'],hq:['Control desk','Quality audit','Store reviews','Procurement','Accounts','Maintenance','Capacity & waitlist','Garment tracking','Customer CRM'],
-  customer:['Book a visit','My bookings']};
+const rolePages={owner:['Today','Sales & royalty','Tasks','Supplies','Requests','App help','Scorecard','Maintenance','Bookings','Garment tracking','Customer CRM','Library'],
+  staff:['Today','Tasks','Requests','App help'],hq:['Control desk','Quality audit','Store reviews','Procurement','Accounts','Maintenance','Capacity & waitlist','Garment tracking','Customer CRM'],
+  customer:['Book a visit','My bookings','App help']};
 function render(){
   if(!state)return;
   evaluate();
@@ -162,6 +170,7 @@ function render(){
   if(page==='Store reviews')h+=storeReviews();
   if(page==='Procurement')h+=procurement();
   if(page==='Accounts')h+=accounts();
+  if(page==='App help')h+=clientHelp();
   if(page==='Book a visit')h+=bookingForm();
   if(page==='My bookings')h+=myBookings();
   if(page==='Bookings')h+=storeBookings();
@@ -276,7 +285,8 @@ function placeOrder(e){
 function requests(){
   const rows=state.tickets.filter(t=>(t.store||'G05')==='G05').map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.status,t.status==='Pending sync'?'warn':'')+'</div>'+
     '<small>'+esc(t.priority)+' · '+esc(t.detail)+'</small><p>'+esc(t.update||'Awaiting assignment')+'</p>'+
-    (t.status==='Resolved'&&role==='owner'?btn('Confirm and close',"closeTicket('"+t.id+"')"):'') )).join('');
+    (t.status==='Resolved'&&role==='owner'?btn('Confirm and close',"closeTicket('"+t.id+"')"):'')+
+    ticketFollowupActions(t) )).join('');
   return head('Support desk','Requests','Capture a ticket offline. The response clock starts when HQ receives it.')+
     card('<h2>Report an issue</h2><form class="form" onsubmit="submitTicket(event)"><label>Category</label><select id="category" onchange="toggleMachine()"><option>Machine breakdown</option><option>Customer complaint</option><option>Supply exception</option><option>Finance query</option><option>Routine request</option></select>'+
     '<label id="machineLabel">Machine ID</label><input id="machine" required placeholder="WM-02">'+
@@ -301,7 +311,25 @@ function submitTicket(e){
 }
 function closeTicket(id){
   if(!permitted('owner')||!online())return;
-  const t=state.tickets.find(x=>x.id===id);if(t&&t.status==='Resolved'){t.status='Closed';log('Store confirmed '+id);changed('Request closed.');}
+  const t=state.tickets.find(x=>x.id===id&&x.store==='G05');if(t&&t.status==='Resolved'){t.status='Closed';t.closedAt=now();log('Store confirmed '+id);changed('Request closed.');}
+}
+function ticketFollowupActions(t){
+  if(!['Resolved','Closed'].includes(t.status))return '';
+  if(t.followupId)return '<small>Follow-up '+esc(t.followupId)+'</small>';
+  return canFollowup(t)?actions(btn('Reopen as linked request',"reopenTicket('"+t.id+"')")):'';
+}
+function canFollowup(t){
+  const access=(role==='owner'&&t.store==='G05')||(role==='customer'&&t.customer===bkCustomer);
+  return access&&!!t.resolvedAt&&now()-t.resolvedAt<=7*86400000&&!t.followupId;
+}
+function reopenTicket(id){
+  if(!online())return;
+  const t=state.tickets.find(x=>x.id===id);if(!t||!canFollowup(t))return;
+  const next='REQ-'+(++state.next);
+  state.tickets.unshift({id:next,parentId:id,store:t.store,customer:t.customer,category:t.category,priority:t.priority,
+    detail:'Issue persists after '+id+' · '+t.detail,status:'New',received:now(),captured:now(),clientId:uid(),
+    diagnostic:t.diagnostic,update:'Linked follow-up received'});
+  t.followupId=next;log('Follow-up '+next+' for '+id);changed('Linked follow-up '+next+' created.');
 }
 function weekKey(){
   const offset=330*60000,day=86400000,t=now()+offset,d=new Date(t);
@@ -475,23 +503,57 @@ function control(){
 function selectTicket(id){if(!permitted('hq'))return;selected=id;notice='';render();$('editor')?.scrollIntoView({behavior:'smooth'});}
 function ticketEditor(){
   const t=state.tickets.find(x=>x.id===selected);if(!t)return '';
+  const desk=t.assignee||(t.category==='Portal error'?'Application support':t.category==='Finance query'?'Finance desk':
+    t.category==='Supply exception'?'Supply desk':'Equipment support');
   return '<section class="card form" id="editor"><h2>'+esc(t.id)+' · Update request</h2>'+
-    '<form onsubmit="updateTicket(event,\''+t.id+'\')"><label>Assigned desk</label><select id="assignee"><option>Equipment support</option><option>Regional operations</option><option>Finance desk</option><option>Supply desk</option></select>'+
+    clientTicketDetails(t)+
+    '<form onsubmit="updateTicket(event,\''+t.id+'\')"><label>Assigned desk</label><select id="assignee">'+
+      ['Equipment support','Regional operations','Finance desk','Supply desk','Application support'].map(x=>'<option '+(x===desk?'selected':'')+'>'+x+'</option>').join('')+'</select>'+
+    '<label>Priority</label><select id="ticketPriority" onchange="togglePriorityReason(\''+t.id+'\')">'+
+      Object.keys(sla).map(p=>'<option '+(p===t.priority?'selected':'')+'>'+p+'</option>').join('')+'</select>'+
+    '<div id="priorityReasonBox" hidden><label>Reason for priority change</label><input id="priorityReason">'+
+      '<label class="check" id="priorityApprovalBox" hidden><input id="priorityApproval" type="checkbox"> Desk lead approved P1 downgrade</label></div>'+
     '<label>Status</label><select id="nextStatus"><option>Assigned</option><option>In progress</option><option>Waiting on vendor</option><option>Resolved</option></select>'+
     '<label class="check"><input id="verified" type="checkbox"> Restoration verified for a resolved request</label>'+
     '<label>Next update in hours</label><input id="nextHours" type="number" min="1" max="'+(t.priority==='P1'?1:48)+'" value="1" required>'+
+    (t.category==='Portal error'?'<label>Resolution type</label><select id="resolutionType"><option value="">Select when resolving</option><option>Service restored</option><option>Configuration corrected</option><option>Verified workaround</option><option>Duplicate incident</option></select>'+
+      '<label>Linked incident ID for duplicates</label><input id="duplicateId" placeholder="REQ-…">':'')+
     '<label>Store update</label><textarea id="ticketUpdate" required placeholder="Record the action and next update"></textarea>'+
     '<div class="actions"><button class="primary">Save update</button></div></form></section>';
+}
+function togglePriorityReason(id){
+  const t=state.tickets.find(x=>x.id===id);if(!t)return;
+  const changedPriority=$('ticketPriority').value!==t.priority;
+  $('priorityReasonBox').hidden=!changedPriority;$('priorityReason').required=changedPriority;
+  $('priorityApprovalBox').hidden=!(t.priority==='P1'&&$('ticketPriority').value!=='P1');
 }
 function updateTicket(e,id){
   e.preventDefault();if(!permitted('hq'))return;
   const t=state.tickets.find(x=>x.id===id);if(!t)return;
   if($('nextStatus').value==='Resolved'&&!$('verified').checked){notice='Verify restoration before resolving the request.';$('verified').focus();return;}
+  const priority=$('ticketPriority').value;
+  const priorityReason=priority!==t.priority?$('priorityReason').value.trim():'';
+  if(priority!==t.priority&&!priorityReason){$('priorityReason').focus();return;}
+  if(t.priority==='P1'&&priority!=='P1'&&!$('priorityApproval').checked){$('priorityApproval').focus();return;}
+  if(priority==='P1'&&Number($('nextHours').value)>1){$('nextHours').focus();return;}
+  if(t.category==='Portal error'&&$('nextStatus').value==='Resolved'){
+    const type=$('resolutionType').value,dup=$('duplicateId').value.trim();
+    if(!type){$('resolutionType').focus();return;}
+    if(type==='Duplicate incident'&&!state.tickets.some(x=>x.id===dup&&x.id!==id&&['Resolved','Closed'].includes(x.status))){
+      $('duplicateId').focus();return;
+    }
+    t.resolutionType=type;if(type==='Duplicate incident')t.duplicateOf=dup;
+  }
+  if(priority!==t.priority){
+    t.priorityHistory=t.priorityHistory||[];t.priorityHistory.push({from:t.priority,to:priority,reason:priorityReason,at:now()});
+    t.priority=priority;log('Priority changed '+id);
+  }
   if(t.waitStarted && $('nextStatus').value!=='Waiting on vendor'){
     t.waitMs=(t.waitMs||0)+now()-t.waitStarted;t.waitStarted=null;
   }
   if($('nextStatus').value==='Waiting on vendor'&&!t.waitStarted)t.waitStarted=now();
   t.firstTouch=t.firstTouch||now();t.assignee=$('assignee').value;t.status=$('nextStatus').value;
+  if(t.status==='Resolved')t.resolvedAt=now();
   t.nextUpdate=t.status==='Resolved'?null:now()+Number($('nextHours').value)*3600000;t.updateOverdue=false;
   t.update=t.assignee+' · '+$('ticketUpdate').value.trim();log('Human update '+id);
   if(t.customer&&t.status==='Resolved')bkHistory(t.customer,t.store,'Complaint '+id+' resolved');
@@ -565,6 +627,7 @@ function start(){
   ensureBookingState();
   ensureCustodyState();
   ensureFinanceState();
+  ensureClientSupport();
   render();
   if(online()){scheduleService();sync();}
   window.addEventListener('online',()=>{if(online()){scheduleService();sync();}});
