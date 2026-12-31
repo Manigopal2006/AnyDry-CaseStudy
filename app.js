@@ -88,7 +88,7 @@ function log(action){state.events.unshift({at:now(),action});state.events=state.
 function changed(message){notice=message;save();render();}
 function permitted(...roles){return roles.includes(role);}
 function go(p){if(!rolePages[role].includes(p))return;page=p;selected='';notice='';draftPhotos=[];render();}
-function switchRole(r){role=r;go(r==='hq'?'Control desk':'Today');}
+function switchRole(r){role=r;go(r==='hq'?'Control desk':r==='customer'?'Book a visit':'Today');}
 function toggleNetwork(){simulatedOffline=!simulatedOffline;if(online())sync();else render();}
 function sync(){
   if(!online())return;
@@ -135,12 +135,13 @@ function metric(label,value,sub){return '<div class="card"><small>'+esc(label)+'
 const grid = s => '<div class="grid">'+s+'</div>';
 const actions = s => '<div class="actions">'+s+'</div>';
 const line = s => '<div class="line">'+s+'</div>';
-const rolePages={owner:['Today','Sales & royalty','Tasks','Supplies','Requests','Scorecard','Maintenance','Library'],
-  staff:['Today','Tasks','Requests'],hq:['Control desk','Quality audit','Store reviews','Procurement','Accounts','Maintenance']};
+const rolePages={owner:['Today','Sales & royalty','Tasks','Supplies','Requests','Scorecard','Maintenance','Bookings','Garment tracking','Customer CRM','Library'],
+  staff:['Today','Tasks','Requests'],hq:['Control desk','Quality audit','Store reviews','Procurement','Accounts','Maintenance','Capacity & waitlist','Garment tracking','Customer CRM'],
+  customer:['Book a visit','My bookings']};
 function render(){
   if(!state)return;
   evaluate();
-  $('switch').innerHTML=[['owner','Owner'],['staff','Store staff'],['hq','HQ team']].map(([r,l])=>
+  $('switch').innerHTML=[['owner','Owner'],['staff','Store staff'],['hq','HQ team'],['customer','Customer']].map(([r,l])=>
     '<button class="'+(role===r?'active':'')+'" onclick="switchRole(\''+r+'\')">'+l+'</button>').join('');
   const pending=state.tasks.filter(t=>t.status==='Pending sync').length+state.tickets.filter(t=>t.status==='Pending sync').length;
   $('connection').textContent=(online()?'Online':'Offline')+' · '+pending+' item(s) waiting to sync';
@@ -161,11 +162,20 @@ function render(){
   if(page==='Store reviews')h+=storeReviews();
   if(page==='Procurement')h+=procurement();
   if(page==='Accounts')h+=accounts();
+  if(page==='Book a visit')h+=bookingForm();
+  if(page==='My bookings')h+=myBookings();
+  if(page==='Bookings')h+=storeBookings();
+  if(page==='Customer CRM')h+=customerCRM();
+  if(page==='Capacity & waitlist')h+=capacityDesk();
+  if(page==='Garment tracking')h+=garmentDesk();
   $('main').innerHTML=h;
   if(page==='Requests')restoreTicketDraft();
   if(page==='Tasks')restorePhotoDrafts();
   if(page==='Quality audit')showAudit();
   if(page==='Store reviews')showStoreReview();
+  if(page==='Book a visit')updateBookingPreview();
+  if(page==='Customer CRM')showCRMRecord();
+  if(page==='Capacity & waitlist')showCapacityImpact();
 }
 function today(){
   const open=state.tasks.filter(t=>t.status!=='Complete').length;
@@ -262,7 +272,7 @@ function placeOrder(e){
   log('Owner approved '+id);changed('Order '+id+' submitted for stock confirmation.');
 }
 function requests(){
-  const rows=state.tickets.map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.status,t.status==='Pending sync'?'warn':'')+'</div>'+
+  const rows=state.tickets.filter(t=>(t.store||'G05')==='G05').map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.status,t.status==='Pending sync'?'warn':'')+'</div>'+
     '<small>'+esc(t.priority)+' · '+esc(t.detail)+'</small><p>'+esc(t.update||'Awaiting assignment')+'</p>'+
     (t.status==='Resolved'&&role==='owner'?btn('Confirm and close',"closeTicket('"+t.id+"')"):'') )).join('');
   return head('Support desk','Requests','Capture a ticket offline. The response clock starts when HQ receives it.')+
@@ -283,7 +293,7 @@ function submitTicket(e){
   const category=$('category').value,impact=$('impact').value;
   const priority=impact==='Store stopped'?'P1':impact==='Capacity reduced'?'P2':impact==='Individual issue'?'P3':'P4';
   const id='REQ-'+(++state.next);
-  state.tickets.unshift({id,category,priority,detail:($('machine').disabled?'':$('machine').value.trim()+' · ')+$('detail').value.trim(),
+  state.tickets.unshift({id,store:'G05',category,priority,detail:($('machine').disabled?'':$('machine').value.trim()+' · ')+$('detail').value.trim(),
     status:'Pending sync',clientId:uid(),captured:now(),update:'Saved locally'});
   state.ticketDrafts=state.ticketDrafts||{};state.ticketDrafts[role]={};log('Request captured '+id);changed('Request '+id+' saved locally.');if(online())sync();
 }
@@ -457,7 +467,7 @@ function control(){
     metric('Response breaches',open.filter(t=>t.responseBreach).length,'Human acknowledgement'))+
     card('<div class="row"><h2>Request queue</h2>'+btn('Advance demo clock 8 min','advanceClock()')+'</div>'+
       (rows.length?rows.map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.priority,t.priority==='P1'?'red':'warn')+'</div>'+
-      '<p>'+esc(t.detail)+'</p><small>G05 · '+esc(t.status)+' · Response due '+esc(date(deadline(t,sla[t.priority].response)))+'</small>'+
+      '<p>'+esc(t.detail)+'</p><small>'+esc(t.store||'G05')+' · '+esc(t.status)+' · Response due '+esc(date(deadline(t,sla[t.priority].response)))+'</small>'+
       (t.escalated?'<p>'+pill('Regional manager alerted','red')+'</p>':'')+
       (t.resolutionEscalated?'<p>'+pill(t.resolutionBreach?'Resolution overdue':'Resolution review due','warn')+'</p>':'')+
       (t.updateOverdue?'<p>'+pill('Next update overdue','red')+'</p>':'')+
@@ -488,6 +498,7 @@ function updateTicket(e,id){
   t.firstTouch=t.firstTouch||now();t.assignee=$('assignee').value;t.status=$('nextStatus').value;
   t.nextUpdate=t.status==='Resolved'?null:now()+Number($('nextHours').value)*3600000;t.updateOverdue=false;
   t.update=t.assignee+' · '+$('ticketUpdate').value.trim();log('Human update '+id);
+  if(t.customer&&t.status==='Resolved')bkHistory(t.customer,t.store,'Complaint '+id+' resolved');
   selected='';changed('Update posted to the store.');
 }
 function advanceClock(){
@@ -555,6 +566,8 @@ document.addEventListener('input',e=>{
   clearTimeout(draftTimer);draftTimer=setTimeout(save,250);
 });
 function start(){
+  ensureBookingState();
+  ensureCustodyState();
   render();
   if(online()){scheduleService();sync();}
   window.addEventListener('online',()=>{if(online()){scheduleService();sync();}});
@@ -562,8 +575,8 @@ function start(){
   setInterval(()=>{
     if(!online())return;
     const before=state.events.length;
-    evaluate();const scheduled=scheduleService();
-    if((scheduled||state.events.length!==before)&&!document.activeElement?.closest('form'))render();
+    evaluate();const scheduled=scheduleService(),bookingChanged=bookingSweep();
+    if((scheduled||bookingChanged||state.events.length!==before)&&!document.activeElement?.closest('form'))render();
   },30000);
 }
 (async()=>{
