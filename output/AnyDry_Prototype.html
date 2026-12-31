@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AnyDry Store Desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f0;color:#19372f;font:15px/1.5 system-ui,sans-serif}header{background:#123d35;color:white;padding:17px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-size:24px;font-weight:750;letter-spacing:-1px}.tag,.eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700}.tag{color:#c0dfcf}.eyebrow{color:#46695a}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #b8c9bf;border-radius:9px;background:white;color:#21443d;padding:9px 13px}button:hover{background:#e4eee7}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #c58231;outline-offset:2px}button:disabled{opacity:.55;cursor:default}.primary{background:#175b4b;color:white;border-color:#175b4b}.primary:hover{background:#104739}.switch,.actions,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row{justify-content:space-between}.switch button{background:transparent;color:white;border-color:#82a497}.switch .active{background:#e0f2e6;color:#153d34}.bar{padding:8px 5%;background:#e3ece4;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}.bar button{padding:5px 10px}nav{display:flex;gap:5px;overflow:auto;background:white;border-bottom:1px solid #d6dfd8;padding:8px 5%}nav button{border:0;white-space:nowrap}nav .active{background:#dcece4;color:#134d3e;font-weight:700}main{max-width:1100px;margin:25px auto;padding:0 22px 40px}h1{font-size:clamp(28px,4vw,42px);line-height:1.15;letter-spacing:-1.5px;margin:5px 0 8px}h2{font-size:21px;margin:0 0 12px}h3{font-size:17px;margin:0 0 6px}.muted,small{color:#52695f}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:18px 0}.card{background:white;border:1px solid #d6dfd8;border-radius:15px;padding:19px;margin:15px 0}.grid .card{margin:0}.metric{font-size:31px;font-weight:750;letter-spacing:-1px;margin:4px 0}.pill{display:inline-block;border-radius:20px;padding:3px 10px;background:#e0eee5;font-size:12px;font-weight:700}.warn{background:#ffead0;color:#75440c}.red{background:#fce1da;color:#8b3022}.notice{padding:12px 15px;border-left:4px solid #42806a;background:#e6f1e8;border-radius:6px;margin:14px 0}.line{border-top:1px solid #e0e6e1;padding:13px 0}.line:last-child{padding-bottom:0}label{display:block;font-weight:650;margin:12px 0 4px}input,select,textarea{width:100%;padding:10px;border:1px solid #b8c7bf;border-radius:8px;background:white;color:#19372f}input[type=checkbox]{width:auto}textarea{min-height:80px}.form{max-width:650px}.actions{margin-top:12px}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:9px 7px;border-bottom:1px solid #dbe3dc;vertical-align:top}th{font-size:12px;color:#536a62;text-transform:uppercase}.scroll{overflow:auto}.photos{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.photos img,.sample{width:105px;height:78px;object-fit:cover;border-radius:7px;border:1px solid #bdcec2}.sample{display:grid;place-items:center;background:#dcece2;color:#426455;font-size:11px;text-align:center;padding:5px}footer{text-align:center;color:#536a62;padding:14px;font-size:12px}.barline{height:8px;background:#e2eae3;border-radius:8px;overflow:hidden;margin:7px 0}.barline span{display:block;height:100%;background:#2b765e}.check{display:flex;align-items:center;gap:8px;font-weight:500}.check input{margin:0}a{color:#175b4b}
+</style></head><body>
+<header><div><div class="brand">AnyDry / Store Desk</div><div class="tag">Franchise operations</div></div><div id="switch" class="switch"></div></header>
+<div class="bar"><span id="connection"></span><button id="network" onclick="toggleNetwork()">Simulate offline</button></div>
+<nav id="nav" aria-label="Main navigation"></nav><main id="main"></main>
+<footer>Interactive concept · Fictional data · Role switching is for demonstration only</footer>
+<script>
+'use strict';
+// The booking service is simulated in the browser. Production requires transactional server storage.
+let bkCustomer='C01';
+const bkStores=[
+  {id:'G05',name:'Gurugram',distance:0,intake:10,production:36,base:14,services:['Dry clean','Wash & press','Press','Luxury care']},
+  {id:'G06',name:'Sector 14',distance:1.4,intake:14,production:42,base:10,services:['Dry clean','Wash & press','Press','Luxury care']},
+  {id:'G08',name:'Sector 17',distance:2.6,intake:12,production:38,base:12,services:['Dry clean','Wash & press','Press']},
+  {id:'G12',name:'Sector 22',distance:4.8,intake:14,production:40,base:10,services:['Dry clean','Wash & press','Press','Luxury care']}
+];
+const bkSlots=['09:00–11:00','11:00–13:00','16:00–18:00'];
+const bkStartMinutes=[540,660,960];
+const bkWeights={'Dry clean':2,'Wash & press':1,'Press':1,'Luxury care':3};
+const bkPrices={'Dry clean':180,'Wash & press':90,'Press':45,'Luxury care':350};
+const bkDay=(offset=0)=>new Date(now()+330*60000+offset*86400000).toISOString().slice(0,10);
+const bkAdd=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+const bkStore=id=>bkStores.find(s=>s.id===id);
+const bkKey=(store,day,slot)=>store+'|'+day+'|'+slot;
+const bkActive=b=>['Confirmed','Checked in'].includes(b.status)||((b.status==='Held'||b.status==='Offered')&&b.expires>now());
+function ensureBookingState(){
+  if(state.booking)return;
+  state.booking={holds:[],wait:[],limits:{},productionLimits:{},customers:{
+    C01:{name:'Asha',channel:'Verified mobile',marketing:false,notes:[],history:[]},
+    C02:{name:'Ravi',channel:'Verified mobile',marketing:false,notes:[{at:now()-86400000,text:'Prefers fragrance free care.',by:'Store G05'}],
+      history:[{at:now()-86400000,store:'G05',text:'Order ORD-204 checked in'},
+        {at:now()-7*86400000,store:'G05',text:'Earlier complaint resolved after rewash'}]}
+  },events:[]};
+  const req={customer:'C02',store:'G05',day:bkDay(1),slot:2,service:'Wash & press',qty:2,nearby:true,flex:false,radius:3};
+  const plan=bkPlan(req);
+  if(plan)state.booking.holds.push({...req,...plan,id:'BK-'+(++state.next),status:'Confirmed',created:now(),confirmed:now(),consent:true});
+  const today={...req,day:bkDay(),slot:1,qty:2};
+  const todayPlan=bkPlan(today,true);
+  if(todayPlan)state.booking.holds.push({...today,...todayPlan,id:'BK-'+(++state.next),status:'Confirmed',created:now(),confirmed:now(),consent:true});
+  save();
+}
+function bkEvent(action,customer,store){
+  state.booking.events.unshift({at:now(),action,customer,store});
+  state.booking.events=state.booking.events.slice(0,200);log(action);
+}
+function bkIntake(store,day,slot){
+  const s=bkStore(store),key=bkKey(store,day,slot);
+  const limit=state.booking.limits[key]??s.intake;
+  const base=store==='G05'&&slot===0?10:store==='G05'?3:store==='G06'?3:4;
+  const booked=state.booking.holds.filter(b=>bkActive(b)&&b.store===store&&b.day===day&&b.slot===slot).reduce((n,b)=>n+b.units,0);
+  return {limit,used:base+booked};
+}
+function bkProduction(store,day){
+  const s=bkStore(store),limit=state.booking.productionLimits[store+'|'+day]??s.production;
+  const booked=state.booking.holds.filter(b=>bkActive(b)&&b.store===store)
+    .reduce((n,b)=>n+(b.alloc||[]).filter(a=>a.day===day).reduce((v,a)=>v+a.units,0),0);
+  return {limit,used:s.base+booked};
+}
+function bkSlotOpen(day,slot){
+  const local=new Date(now()+330*60000),today=bkDay();
+  const minute=local.getUTCHours()*60+local.getUTCMinutes();
+  return day>today||(day===today&&minute+30<bkStartMinutes[slot]);
+}
+function bkPlan(req,seed=false){
+  if(!seed&&!bkSlotOpen(req.day,req.slot))return null;
+  const s=bkStore(req.store),units=Number(req.qty)*bkWeights[req.service];
+  if(!s||!s.services.includes(req.service)||!Number.isInteger(units)||units<1)return null;
+  const intake=bkIntake(req.store,req.day,req.slot);
+  if(intake.used+units>intake.limit)return null;
+  const promiseDays=req.service==='Luxury care'?3:2,alloc=[];
+  let remaining=units;
+  for(let d=1;d<promiseDays&&remaining>0;d++){
+    const day=bkAdd(req.day,d),p=bkProduction(req.store,day),take=Math.min(remaining,Math.max(0,p.limit-p.used));
+    if(take){alloc.push({day,units:take});remaining-=take;}
+  }
+  if(remaining>0)return null;
+  return {units,alloc,promise:bkAdd(req.day,promiseDays),quote:Number(req.qty)*bkPrices[req.service]};
+}
+function bkNewHold(req,plan,status,extra={}){
+  const b={...req,...plan,...extra,id:'BK-'+(++state.next),status,created:now(),expires:now()+10*60000,clientId:uid()};
+  state.booking.holds.push(b);return b;
+}
+function bkRequestKey(r){return bkKey(r.store,r.day,r.slot);}
+function bkCandidates(w){
+  const r=w.request,stores=[bkStore(r.store)];
+  if(r.nearby)stores.push(...bkStores.filter(s=>s.id!==r.store&&bkDistance(s.id,r.store)<=r.radius)
+    .sort((a,b)=>bkDistance(a.id,r.store)-bkDistance(b.id,r.store)));
+  const out=[];
+  for(const slot of [r.slot,...(r.flex?[0,1,2].filter(x=>x!==r.slot):[])]){
+    for(const s of stores){
+      if(w.replaces&&s.id===r.store)continue;
+      const candidate={...r,store:s.id,slot};
+      const key=bkRequestKey(candidate);
+      if((w.attempted||[]).includes(key))continue;
+      out.push(candidate);
+    }
+  }
+  return out;
+}
+function bkDistance(a,b){return Math.abs(bkStore(a).distance-bkStore(b).distance);}
+function bookingSweep(){
+  if(!state?.booking||!online())return false;
+  const bk=state.booking;let changedBooking=false;
+  for(const b of bk.holds){
+    if((b.status==='Held'||b.status==='Offered')&&b.expires<=now()){
+      b.status='Expired';changedBooking=true;
+      const w=bk.wait.find(x=>x.id===b.waitId);
+      if(w&&w.status==='Offered'){w.status='Waiting';w.offerId=null;}
+      bkEvent('Reservation expired',b.customer,b.store);
+    }
+  }
+  for(const w of bk.wait.filter(x=>x.status==='Waiting').sort((a,b)=>a.created-b.created)){
+    const lastSlot=w.request.flex?2:w.request.slot;
+    if(!bkSlotOpen(w.request.day,lastSlot)){w.status='Expired';changedBooking=true;continue;}
+    for(const candidate of bkCandidates(w)){
+      const plan=bkPlan(candidate);if(!plan)continue;
+      const offer=bkNewHold(candidate,plan,'Offered',{waitId:w.id,replaces:w.replaces||null});
+      w.status='Offered';w.offerId=offer.id;w.attempted.push(bkRequestKey(candidate));
+      bkEvent('Nearby or waitlist offer created',w.customer,candidate.store);
+      changedBooking=true;break;
+    }
+  }
+  if(changedBooking)save();
+  return changedBooking;
+}
+function bkReadForm(){
+  return {customer:bkCustomer,store:$('bkStore').value,day:$('bkDay').value,slot:Number($('bkSlot').value),
+    service:$('bkService').value,qty:Number($('bkQty').value),nearby:$('bkNearby').checked,
+    flex:$('bkFlex').checked,radius:Number($('bkRadius').value),consent:true};
+}
+function bkValid(r){
+  return !!bkStore(r.store)&&bkStore(r.store).services.includes(r.service)&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=10&&
+    r.day>=bkDay(1)&&r.day<=bkDay(7)&&r.slot>=0&&r.slot<3&&bkSlotOpen(r.day,r.slot);
+}
+function bkDuplicate(r){
+  return state.booking.holds.some(b=>b.customer===r.customer&&bkActive(b)&&b.day===r.day&&b.slot===r.slot&&b.status!=='Offered')||
+    state.booking.wait.some(w=>w.customer===r.customer&&w.request.day===r.day&&w.request.slot===r.slot&&['Waiting','Offered'].includes(w.status));
+}
+function bookingForm(){
+  if(!online())return head('Customer booking','Book a visit','Connect to see live availability and reserve a slot.');
+  return head('Customer booking','Prebook a drop off','Choose a service and time. Availability includes processing capacity and the ready date.')+
+    bkIdentity()+
+    card('<form class="form" onsubmit="reserveBooking(event)"><label>Preferred store</label><select id="bkStore" onchange="updateBookingPreview()">'+
+      bkStores.map(s=>'<option value="'+s.id+'">'+esc(s.id+' · '+s.name)+'</option>').join('')+'</select>'+
+      '<label>Service</label><select id="bkService" onchange="updateBookingPreview()">'+Object.keys(bkWeights).map(s=>'<option>'+esc(s)+'</option>').join('')+'</select>'+
+      '<label>Garments</label><input id="bkQty" type="number" min="1" max="10" value="4" required oninput="updateBookingPreview()">'+
+      '<label>Drop off date</label><select id="bkDay" onchange="updateBookingPreview()">'+Array.from({length:7},(_,i)=>'<option>'+bkDay(i+1)+'</option>').join('')+'</select>'+
+      '<label>Time window</label><select id="bkSlot" onchange="updateBookingPreview()">'+bkSlots.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select>'+
+      '<label class="check"><input id="bkNearby" type="checkbox" onchange="updateBookingPreview()"> Offer nearby stores if this window is full</label>'+
+      '<label>Maximum distance from preferred store</label><select id="bkRadius"><option value="3">3 km</option><option value="5">5 km</option></select>'+
+      '<label class="check"><input id="bkFlex" type="checkbox" onchange="updateBookingPreview()"> Also consider other times on the same day</label>'+
+      '<label class="check"><input type="checkbox" required> Send booking updates to my verified contact</label>'+
+      '<div id="bkPreview" class="notice"></div><div class="actions"><button id="bkReserve" class="primary">Hold this window</button>'+
+      '<button id="bkJoin" type="button" onclick="joinBookingWaitlist()">Join waitlist</button></div></form>')+
+    card('<h2>Service preferences</h2><p>Booking updates use your verified contact. Marketing is optional and can be changed in My bookings.</p>');
+}
+function bkIdentity(){
+  return card('<label>Demo customer</label><select onchange="bkChooseCustomer(this.value)">'+
+    Object.entries(state.booking.customers).map(([id,c])=>'<option value="'+id+'" '+(id===bkCustomer?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>');
+}
+function bkChooseCustomer(id){
+  if(!permitted('customer')||!state.booking.customers[id])return;
+  bkCustomer=id;go('Book a visit');
+}
+function updateBookingPreview(){
+  if(!$('bkPreview'))return;
+  const r=bkReadForm(),plan=bkValid(r)?bkPlan(r):null;
+  const valid=bkValid(r);
+  $('bkPreview').textContent=!valid?'Choose a service supported by this store and a valid garment count.':plan?
+    'Available · ready by '+plan.promise+' · estimated '+money(plan.quote)+'. Final price follows garment inspection.':
+    'This window cannot meet the requested capacity. Join the waitlist to receive eligible offers.';
+  $('bkReserve').disabled=!plan;$('bkJoin').disabled=!!plan||!valid;
+}
+function reserveBooking(e){
+  e.preventDefault();if(!permitted('customer')||!online())return;
+  const r=bkReadForm();if(!bkValid(r)){notice='Choose a supported service and valid date.';render();return;}
+  if(bkDuplicate(r)){notice='An active booking or waitlist already exists for this day.';render();return;}
+  const plan=bkPlan(r);if(!plan){notice='Availability changed. Join the waitlist.';render();return;}
+  const b=bkNewHold(r,plan,'Held');bkEvent('Slot held',r.customer,r.store);
+  save();go('My bookings');notice='Slot '+b.id+' held for ten minutes. Confirm to complete the booking.';render();
+}
+function joinBookingWaitlist(){
+  if(!permitted('customer')||!online())return;
+  const form=$('bkJoin').closest('form');if(!form.reportValidity())return;
+  const r=bkReadForm();if(!bkValid(r)||bkDuplicate(r)){notice='A booking or waitlist already exists for this window, or the request is invalid.';render();return;}
+  const w={id:'WL-'+(++state.next),customer:r.customer,request:r,status:'Waiting',created:now(),attempted:[]};
+  state.booking.wait.push(w);bkEvent('Waitlist joined',r.customer,r.store);save();bookingSweep();
+  go('My bookings');notice='Waitlist entry created. Any eligible offer appears here.';render();
+}
+function bkConfirm(id){
+  if(!permitted('customer')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===id&&x.customer===bkCustomer);
+  if(!b||!['Held','Offered'].includes(b.status)||b.expires<=now()){bookingSweep();changed('This hold has expired.');return;}
+  if(b.replaces){
+    const old=state.booking.holds.find(x=>x.id===b.replaces&&x.customer===bkCustomer&&x.status==='Confirmed');
+    if(!old){b.status='Expired';changed('The original booking changed. Please request a new offer.');return;}
+    old.status='Replaced';bkHistory(old.customer,old.store,'Original booking '+old.id+' transferred');
+    bkEvent('Original slot released',old.customer,old.store);bkEvent('Transfer accepted',b.customer,b.store);
+  }
+  b.status='Confirmed';b.confirmed=now();
+  const w=state.booking.wait.find(x=>x.id===b.waitId);if(w)w.status='Fulfilled';
+  bkHistory(b.customer,b.store,'Booking '+b.id+' confirmed');
+  bkEvent('Booking confirmed',b.customer,b.store);changed('Booking confirmed for '+b.store+'.');
+}
+function bkDecline(id){
+  if(!permitted('customer')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===id&&x.customer===bkCustomer);
+  if(!b||!['Held','Offered'].includes(b.status))return;
+  b.status='Declined';const w=state.booking.wait.find(x=>x.id===b.waitId);
+  if(w){w.status=w.replaces?'Review needed':'Waiting';w.offerId=null;}
+  bkEvent('Offer declined',b.customer,b.store);save();bookingSweep();changed('Offer declined. Your original preference is retained.');
+}
+function bkCancel(id){
+  if(!permitted('customer')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===id&&x.customer===bkCustomer);
+  if(!b||b.status!=='Confirmed')return;
+  b.status='Cancelled';
+  bkHistory(b.customer,b.store,'Booking '+b.id+' cancelled');
+  for(const o of state.booking.holds.filter(x=>x.replaces===id&&['Held','Offered'].includes(x.status)))o.status='Cancelled';
+  for(const w of state.booking.wait.filter(x=>x.replaces===id))w.status='Cancelled';
+  bkEvent('Booking cancelled',b.customer,b.store);save();bookingSweep();changed('Booking cancelled and capacity released.');
+}
+function bkLeave(id){
+  if(!permitted('customer')||!online())return;
+  const w=state.booking.wait.find(x=>x.id===id&&x.customer===bkCustomer);
+  if(!w)return;w.status='Cancelled';const b=state.booking.holds.find(x=>x.id===w.offerId);
+  if(b&&b.status==='Offered')b.status='Cancelled';
+  bkEvent('Waitlist left',w.customer,w.request.store);save();bookingSweep();changed('Waitlist entry removed.');
+}
+function bkOfferCard(b){
+  const store=bkStore(b.store);
+  return line('<div class="row"><b>'+esc(b.id)+' · '+esc(b.status)+'</b>'+pill(b.status,b.status==='Offered'?'warn':'')+'</div>'+
+    '<p>'+esc(store.id+' · '+store.name)+' · '+esc(b.day)+' · '+esc(bkSlots[b.slot])+'</p>'+
+    '<small>'+esc(b.service)+' · '+b.qty+' garments · ready by '+esc(b.promise)+' · estimated '+money(b.quote||b.qty*bkPrices[b.service])+'</small>'+
+    (['Held','Offered'].includes(b.status)?'<p>Hold expires '+esc(date(b.expires))+'. '+(b.replaces?'Your original booking stays until you accept.':'')+'</p>'+
+      actions(btn('Confirm '+(b.replaces?'transfer':'booking'),"bkConfirm('"+b.id+"')",true)+
+      btn('Decline',"bkDecline('"+b.id+"')")):'')+
+    (b.status==='Confirmed'?actions(btn('Cancel booking',"bkCancel('"+b.id+"')")):'')+
+    (b.needsReview&&b.status==='Confirmed'?'<p>'+pill('Capacity review needed','warn')+'</p>':''));
+}
+function myBookings(){
+  if(!online())return head('Customer account','My bookings','Connect to view bookings and offers.');
+  const rows=state.booking.holds.filter(b=>b.customer===bkCustomer).slice().reverse();
+  const waits=state.booking.wait.filter(w=>w.customer===bkCustomer);
+  const c=state.booking.customers[bkCustomer];
+  return head('Customer account','My bookings','Review offers before changing your preferred store.')+bkIdentity()+
+    card('<h2>Bookings and offers</h2>'+(rows.map(bkOfferCard).join('')||'<p class="muted">No bookings yet.</p>'))+
+    card('<h2>Waitlist</h2>'+(waits.map(w=>line('<b>'+esc(w.id)+' · '+esc(w.status)+'</b>'+
+      '<p>'+esc(w.request.store+' · '+w.request.day+' · '+bkSlots[w.request.slot])+'</p>'+
+      (['Waiting','Offered','Review needed'].includes(w.status)?actions(btn('Leave waitlist',"bkLeave('"+w.id+"')")):'')
+    )).join('')||'<p class="muted">No waitlist entries.</p>'))+
+    card('<h2>Communication preferences</h2><p>Booking updates use your verified contact. Marketing is optional.</p>'+
+      '<label class="check"><input type="checkbox" '+(c.marketing?'checked':'')+' onchange="bkMarketing(this.checked)"> Receive marketing messages</label>')+
+    card('<h2>Service issues</h2>'+(state.tickets.filter(t=>t.customer===bkCustomer).map(t=>
+      line('<b>'+esc(t.id)+'</b> '+pill(t.status)+'<p>'+esc(t.update)+'</p>')).join('')||'<p class="muted">No complaints linked to this account.</p>'))+
+    customerGarments()+bkComplaintForm();
+}
+function bkComplaintForm(){
+  const visits=state.booking.holds.filter(b=>b.customer===bkCustomer&&b.confirmed&&b.status!=='Replaced');
+  if(!visits.length)return '';
+  return card('<h2>Report a service issue</h2><form class="form" onsubmit="bkCustomerComplaint(event)">'+
+    '<label>Booking</label><select id="complaintBooking">'+visits.map(b=>'<option value="'+b.id+'">'+esc(b.id+' · '+b.store)+'</option>').join('')+
+    '</select><label>What happened?</label><textarea id="complaintText" maxlength="500" required></textarea>'+
+    '<div class="actions"><button class="primary">Submit complaint</button></div></form>');
+}
+function bkHistory(customer,store,text){
+  const c=state.booking.customers[customer];c.history=c.history||[];
+  c.history.unshift({at:now(),store,text});c.history=c.history.slice(0,100);
+}
+function bkCustomerComplaint(e){
+  e.preventDefault();if(!permitted('customer')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===$('complaintBooking').value&&x.customer===bkCustomer&&x.confirmed);
+  const detail=$('complaintText').value.trim();if(!b||!detail)return;
+  const id='REQ-'+(++state.next);
+  state.tickets.unshift({id,customer:b.customer,store:b.store,category:'Customer complaint',priority:'P3',detail:'Booking '+b.id+' · '+detail,
+    status:'New',received:now(),captured:now(),clientId:uid(),update:'Complaint received'});
+  bkHistory(b.customer,b.store,'Complaint '+id+' linked to '+b.id);
+  bkEvent('Customer complaint '+id,b.customer,b.store);changed('Complaint '+id+' sent to the service desk.');
+}
+function bkMarketing(value){
+  if(!permitted('customer')||!online())return;
+  state.booking.customers[bkCustomer].marketing=value;
+  bkEvent(value?'Marketing consent granted':'Marketing consent withdrawn',bkCustomer,'');
+  changed('Communication preference saved.');
+}
+function storeBookings(){
+  if(!online())return head('Store G05','Bookings','Connect to view the live schedule.');
+  const rows=state.booking.holds.filter(b=>b.store==='G05'&&b.status==='Confirmed'&&b.day>=bkDay());
+  return head('Store G05','Store bookings','Confirmed visits and the capacity reserved for them.')+
+    grid(metric('Confirmed visits',rows.length,'Upcoming at G05')+
+      metric('Garments',rows.reduce((n,b)=>n+b.qty,0),'Upcoming bookings'))+
+    card('<h2>Upcoming schedule</h2>'+(rows.map(b=>line('<b>'+esc(b.id)+' · '+esc(state.booking.customers[b.customer].name)+'</b>'+
+      '<p>'+esc(b.day+' · '+bkSlots[b.slot]+' · '+b.service+' · '+b.qty+' garments')+'</p>'+
+      '<small>Ready by '+esc(b.promise)+'</small>'+(b.day===bkDay()?actions(btn('Check in garments',"checkInBooking('"+b.id+"')")):
+        '<p class="muted">Check in on the scheduled day.</p>')+'<div id="checkin-'+b.id+'"></div>')).join('')||'<p class="muted">No confirmed visits.</p>'))+
+    card('<h2>Intake capacity</h2>'+bkScheduleTable('G05',bkDay(1)));
+}
+function bkScheduleTable(store,day){
+  return '<div class="scroll"><table><tr><th>Window</th><th>Intake units</th><th>Status</th></tr>'+
+    bkSlots.map((s,i)=>{
+      const c=bkIntake(store,day,i);
+      return '<tr><td>'+esc(s)+'</td><td>'+c.used+' / '+c.limit+'</td><td>'+pill(c.used>=c.limit?'Full':'Available',c.used>=c.limit?'warn':'')+'</td></tr>';
+    }).join('')+'</table></div>';
+}
+function bkCRMIds(){
+  if(role==='hq')return Object.keys(state.booking.customers);
+  if(role!=='owner')return [];
+  return [...new Set(state.booking.holds.filter(b=>b.store==='G05'&&b.confirmed&&['Confirmed','Checked in','Replaced','Cancelled'].includes(b.status))
+    .map(b=>b.customer))];
+}
+function customerCRM(){
+  if(!online())return head('Customer records','Customer CRM','Connect to view authorised customer records.');
+  const ids=bkCRMIds();
+  return head(role==='hq'?'HQ customer service':'Store G05','Customer CRM','Service history and consent for authorised customers.')+
+    card('<label>Customer record</label><select id="crmId" onchange="showCRMRecord()">'+
+      ids.map(id=>'<option value="'+id+'">'+esc(state.booking.customers[id].name)+' · '+id+'</option>').join('')+
+      '</select><div id="crmRecord"></div>')+
+    card('<h2>Access rules</h2><p>Store owners see their store’s authorised customer relationships. A proposed destination receives no contact details until a transfer is accepted.</p>');
+}
+function showCRMRecord(){
+  const id=$('crmId')?.value;if(!id||!bkCRMIds().includes(id))return;
+  const c=state.booking.customers[id],rows=state.booking.holds.filter(b=>b.customer===id&&['Confirmed','Checked in'].includes(b.status)&&(role==='hq'||b.store==='G05'));
+  const notes=(c.notes||[]).filter(n=>role==='hq'||n.store==='G05'||n.by==='Store G05');
+  const history=(c.history||[]).filter(h=>role==='hq'||h.store==='G05');
+  $('crmRecord').innerHTML='<div class="line"><h3>'+esc(c.name)+' · '+esc(id)+'</h3>'+
+    '<p>'+esc(c.channel)+' · Marketing '+(c.marketing?'opted in':'off')+'</p>'+
+    '<h3>Authorised bookings</h3>'+(rows.map(b=>'<p>'+esc(b.id+' · '+b.store+' · '+b.day+' · '+b.service)+'</p>').join('')||'<p class="muted">No active bookings.</p>')+
+    '<h3>Order and complaint history</h3>'+(history.map(h=>'<p>'+esc(h.text)+' <small>'+esc(date(h.at))+'</small></p>').join('')||'<p class="muted">No linked history.</p>')+
+    '<h3>Service notes</h3>'+(notes.map(n=>'<p>'+esc(n.text)+' <small>'+esc(date(n.at))+'</small></p>').join('')||'<p class="muted">No notes.</p>')+
+    '<form class="form" onsubmit="bkAddNote(event)"><label>Service note</label><textarea id="crmNote" maxlength="200" required placeholder="Add a service preference or follow up"></textarea>'+
+    '<div class="actions"><button class="primary">Save note</button></div></form></div>';
+}
+function bkAddNote(e){
+  e.preventDefault();if(!permitted('owner','hq')||!online())return;
+  const id=$('crmId').value;if(!bkCRMIds().includes(id))return;
+  const text=$('crmNote').value.trim();if(!text)return;
+  state.booking.customers[id].notes.push({at:now(),text,by:role==='owner'?'Store G05':'HQ',store:role==='owner'?'G05':''});
+  bkEvent('Service note added',id,role==='owner'?'G05':'');changed('Service note saved.');
+}
+function capacityDesk(){
+  if(!online())return head('HQ scheduling','Capacity & waitlist','Connect to manage live capacity.');
+  const waits=state.booking.wait.slice().sort((a,b)=>a.created-b.created);
+  return head('HQ scheduling','Capacity & waitlist','Manage intake and processing capacity. Changes can trigger consent based offers.')+
+    card('<h2>Capacity schedule</h2><form class="form" onsubmit="bkSetCapacity(event)">'+
+      '<label>Store</label><select id="capStore" onchange="showCapacityImpact()">'+bkStores.map(s=>'<option value="'+s.id+'">'+esc(s.id+' · '+s.name)+'</option>').join('')+'</select>'+
+      '<label>Intake date</label><select id="capDay" onchange="showCapacityImpact()">'+Array.from({length:7},(_,i)=>'<option>'+bkDay(i+1)+'</option>').join('')+'</select>'+
+      '<label>Window</label><select id="capSlot" onchange="showCapacityImpact()">'+bkSlots.map((s,i)=>'<option value="'+i+'">'+s+'</option>').join('')+'</select>'+
+      '<div id="capacityImpact"></div><label>New intake limit</label><input id="capIntake" type="number" min="0" max="100" required>'+
+      '<label>Processing limit on following day</label><input id="capProduction" type="number" min="0" max="200" required>'+
+      '<div class="actions"><button class="primary">Save capacity</button></div></form>')+
+    card('<h2>Waitlist and transfer queue</h2>'+(waits.map(w=>line('<div class="row"><b>'+esc(w.id)+' · '+esc(w.request.store)+'</b>'+pill(w.status)+'</div>'+
+      '<small>'+esc(w.request.day+' · '+bkSlots[w.request.slot])+' · '+w.request.qty+' garments</small>'+
+      '<p>'+(w.replaces?'Existing booking transfer':'New waitlist')+' · '+(w.request.nearby?'Nearby offers permitted':'Preferred store only')+'</p>')).join('')||
+      '<p class="muted">No waitlist entries.</p>'))+
+    card('<h2>Capacity review</h2>'+(state.booking.holds.filter(b=>b.status==='Confirmed'&&b.needsReview).map(b=>
+      line('<b>'+esc(b.id+' · '+b.store)+'</b><p>Original booking retained pending customer agreement.</p>')).join('')||'<p class="muted">No bookings need review.</p>'));
+}
+function showCapacityImpact(){
+  const store=$('capStore').value,day=$('capDay').value,slot=Number($('capSlot').value);
+  const i=bkIntake(store,day,slot),p=bkProduction(store,bkAdd(day,1));
+  $('capacityImpact').innerHTML=bkScheduleTable(store,day)+'<p>Processing '+esc(bkAdd(day,1))+' · '+p.used+' / '+p.limit+' units</p>';
+  $('capIntake').value=i.limit;$('capProduction').value=p.limit;
+}
+function bkSetCapacity(e){
+  e.preventDefault();if(!permitted('hq')||!online())return;
+  const store=$('capStore').value,day=$('capDay').value,slot=Number($('capSlot').value),
+    intake=Number($('capIntake').value),production=Number($('capProduction').value);
+  state.booking.limits[bkKey(store,day,slot)]=intake;
+  state.booking.productionLimits[store+'|'+bkAdd(day,1)]=production;
+  bkEvent('Capacity updated',null,store);bkMarkAffected(store,day,slot);bookingSweep();changed('Capacity saved. Affected bookings were reviewed for eligible offers.');
+}
+function bkMarkAffected(store,day,slot){
+  const prodDay=bkAdd(day,1),bk=state.booking;
+  let overIntake=Math.max(0,bkIntake(store,day,slot).used-bkIntake(store,day,slot).limit);
+  let overProduction=Math.max(0,bkProduction(store,prodDay).used-bkProduction(store,prodDay).limit);
+  const affected=bk.holds.filter(b=>b.store===store&&bkActive(b)&&b.status!=='Checked in'&&
+    ((b.day===day&&b.slot===slot)||(b.alloc||[]).some(a=>a.day===prodDay)))
+    .sort((a,b)=>b.created-a.created);
+  for(const b of affected){
+    const intake=b.day===day&&b.slot===slot?b.units:0,production=(b.alloc||[]).filter(a=>a.day===prodDay).reduce((n,a)=>n+a.units,0);
+    if((!overIntake||!intake)&&(!overProduction||!production))continue;
+    if(['Held','Offered'].includes(b.status)){
+      b.status='Cancelled';const w=bk.wait.find(x=>x.id===b.waitId);
+      if(w&&w.status==='Offered'){w.status='Waiting';w.offerId=null;}
+      bkEvent('Hold released after capacity change',b.customer,store);
+    }else if(b.status==='Confirmed'){
+      b.needsReview=true;
+      const exists=bk.wait.some(w=>w.replaces===b.id&&['Waiting','Offered','Review needed'].includes(w.status));
+      if(!exists&&b.nearby){
+        const r={customer:b.customer,store:b.store,day:b.day,slot:b.slot,service:b.service,qty:b.qty,
+          nearby:b.nearby,flex:b.flex,radius:b.radius,consent:b.consent};
+        bk.wait.push({id:'WL-'+(++state.next),customer:b.customer,request:r,status:'Waiting',created:now(),attempted:[],replaces:b.id});
+        bkEvent('Transfer review created',b.customer,store);
+      }
+    }
+    overIntake=Math.max(0,overIntake-intake);overProduction=Math.max(0,overProduction-production);
+  }
+}
+
+</script>
+<script>
+'use strict';
+function ensureCustodyState(){
+  if(state.custody)return;
+  state.custody={orders:[{id:'ORD-204',store:'G05',customer:'C02',readyBy:bkDay(2),code:'4821',items:[
+    {id:'G05-204-01',stage:'Ready',condition:'Recorded at intake',events:[{at:now()-86400000,stage:'Ready'}]},
+    {id:'G05-204-02',stage:'Quality check',condition:'Recorded at intake',events:[{at:now()-86400000,stage:'Quality check'}]}
+  ]}]};
+  save();
+}
+function garmentDesk(){
+  if(!online())return head('Garment custody','Garment tracking','Connect to update the custody record.');
+  const orders=state.custody.orders.filter(o=>role==='hq'||o.store==='G05');
+  return head('Quality control','Garment tracking','Scan each garment at each handover. Quality checks control release.')+
+    orders.map(o=>card('<div class="row"><h2>'+esc(o.id)+' · '+esc(o.store)+'</h2>'+pill('Ready by '+o.readyBy)+'</div>'+
+      o.items.map(i=>line('<div class="row"><b>'+esc(i.id)+'</b>'+pill(i.stage,i.blocked?'red':'')+'</div>'+
+        '<small>'+esc(i.condition)+' · '+esc(date(i.events[i.events.length-1].at))+'</small>')).join('')+
+      (role==='owner'&&o.store==='G05'?actions(btn('Scan or update','showGarmentAction(\''+o.id+'\')')+
+        (o.items.every(i=>i.stage==='Ready'&&!i.blocked)?btn('Verify handover',"showHandover('"+o.id+"')",true):'')):'')+
+      '<div id="garmentAction-'+o.id+'"></div>')).join('')+
+    (role==='hq'?card('<h2>Custody exceptions</h2>'+custodyExceptions()):'');
+}
+function custodyExceptions(){
+  const items=state.custody.orders.flatMap(o=>o.items.filter(i=>i.blocked).map(i=>o.id+' · '+i.id));
+  return items.map(i=>line(esc(i)+' · reconciliation required')).join('')||'<p class="muted">No open custody discrepancies.</p>';
+}
+function showGarmentAction(id){
+  if(!permitted('owner')||!online())return;
+  const o=state.custody.orders.find(x=>x.id===id&&x.store==='G05');if(!o)return;
+  $('garmentAction-'+id).innerHTML='<form class="form" onsubmit="custodyUpdate(event,\''+id+'\')">'+
+    '<label>Scan garment ID</label><input id="scanId" required placeholder="G05-204-02">'+
+    '<label>Action</label><select id="scanAction"><option>Advance stage</option><option>Quality fail</option><option>Report discrepancy</option><option>Reconcile found item</option></select>'+
+    '<label class="check"><input id="qcPass" type="checkbox"> Quality check passed for release</label>'+
+    '<label>Evidence or reason</label><textarea id="scanReason" maxlength="200" required></textarea>'+
+    '<div class="actions"><button class="primary">Record scan</button></div></form>';
+}
+function custodyUpdate(e,id){
+  e.preventDefault();if(!permitted('owner')||!online())return;
+  const o=state.custody.orders.find(x=>x.id===id&&x.store==='G05');if(!o)return;
+  const i=o.items.find(x=>x.id===$('scanId').value.trim().toUpperCase());
+  if(!i){notice='Scanned ID does not belong to this order.';render();return;}
+  if(i.stage==='Handed over'){notice='This garment has already been handed over.';render();return;}
+  const action=$('scanAction').value,reason=$('scanReason').value.trim();if(!reason)return;
+  let next=i.stage;
+  if(action==='Report discrepancy'){
+    if(!i.blocked){
+      i.blocked=true;const ticket='REQ-'+(++state.next);
+      state.tickets.unshift({id:ticket,store:'G05',category:'Custody discrepancy',priority:'P2',
+        detail:o.id+' · '+i.id+' · '+reason,status:'New',received:now(),captured:now(),update:'Custody review required'});
+      log('Custody discrepancy '+ticket);
+    }
+  }else if(action==='Reconcile found item'){
+    if(!i.blocked){notice='This item has no open discrepancy.';render();return;}
+    i.blocked=false;
+  }else{
+    if(i.blocked){notice='Reconcile the discrepancy before advancing.';render();return;}
+    if(action==='Quality fail'){
+      if(i.stage!=='Quality check'&&i.stage!=='Ready'){notice='Quality failure applies at the quality check.';render();return;}
+      next='Rework';
+    }else{
+      if(i.stage==='Intake'||i.stage==='Rework')next='Processing';
+      else if(i.stage==='Processing')next='Quality check';
+      else if(i.stage==='Quality check'&&$('qcPass').checked)next='Ready';
+      else{notice='Release requires a passed quality check. Ready items use verified handover.';render();return;}
+    }
+  }
+  i.stage=next;i.events.push({at:now(),stage:next,action,reason,by:'Store G05'});
+  log('Custody scan '+i.id+' · '+action);changed('Garment scan recorded.');
+}
+function showHandover(id){
+  if(!permitted('owner')||!online())return;
+  const o=state.custody.orders.find(x=>x.id===id&&x.store==='G05');if(!o)return;
+  $('garmentAction-'+id).innerHTML='<form class="form" onsubmit="handoverOrder(event,\''+id+'\')">'+
+    '<label>Customer collection code</label><input id="handoverCode" inputmode="numeric" required>'+
+    '<label class="check"><input id="handoverCount" type="checkbox" required> All garment IDs and counts match</label>'+
+    '<div class="actions"><button class="primary">Verify handover</button></div></form>';
+}
+function handoverOrder(e,id){
+  e.preventDefault();if(!permitted('owner')||!online())return;
+  const o=state.custody.orders.find(x=>x.id===id&&x.store==='G05');if(!o)return;
+  if($('handoverCode').value.trim()!==o.code||!o.items.every(i=>i.stage==='Ready'&&!i.blocked)){
+    notice='Code or garment readiness does not match. Handover was blocked.';render();return;
+  }
+  for(const i of o.items){i.stage='Handed over';i.events.push({at:now(),stage:'Handed over',by:'Store G05'});}
+  bkHistory(o.customer,o.store,'Order '+o.id+' handed over');log('Handover verified '+o.id);
+  changed('All garments handed over.');
+}
+function customerGarments(){
+  const rows=state.custody.orders.filter(o=>o.customer===bkCustomer);
+  return card('<h2>Garment status</h2>'+(rows.map(o=>line('<b>'+esc(o.id+' · '+o.store)+'</b>'+
+    o.items.map((i,n)=>'<p>Garment '+(n+1)+' · '+esc(i.stage)+(i.blocked?' · Store reviewing':'')+'</p>').join('')+
+    '<small>Ready by '+esc(o.readyBy)+'</small>'+
+    (o.items.every(i=>i.stage==='Ready'&&!i.blocked)?'<p>Demo collection code '+esc(o.code)+'</p>':''))).join('')||
+    '<p class="muted">No garments have been checked in.</p>'));
+}
+function checkInBooking(id){
+  if(!permitted('owner')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===id&&x.store==='G05'&&x.status==='Confirmed');
+  if(!b)return;
+  if(b.day!==bkDay()){notice='Check in on the scheduled day.';render();return;}
+  const target=$('checkin-'+id);
+  target.innerHTML='<form class="form" onsubmit="completeCheckIn(event,\''+id+'\')">'+
+    '<label>Garments received</label><input id="intakeCount" type="number" min="1" max="10" required>'+
+    '<label>Condition record</label><textarea id="intakeCondition" maxlength="200" required></textarea>'+
+    '<label class="check"><input type="checkbox" required> IDs attached and count verified</label>'+
+    '<div class="actions"><button class="primary">Record intake</button></div></form>';
+}
+function completeCheckIn(e,id){
+  e.preventDefault();if(!permitted('owner')||!online())return;
+  const b=state.booking.holds.find(x=>x.id===id&&x.store==='G05'&&x.status==='Confirmed'&&x.day===bkDay());
+  if(!b)return;
+  const count=Number($('intakeCount').value),condition=$('intakeCondition').value.trim();
+  if(count!==b.qty||!condition){notice='Count differs from booking. Reconcile the intake before proceeding.';render();return;}
+  const orderId='ORD-'+(++state.next);
+  const code=String(1000+Math.floor(Math.random()*9000));
+  state.custody.orders.push({id:orderId,store:b.store,customer:b.customer,bookingId:b.id,readyBy:b.promise,code,
+    items:Array.from({length:count},(_,i)=>({id:'G05-'+orderId+'-'+String(i+1).padStart(2,'0'),stage:'Intake',condition,
+      events:[{at:now(),stage:'Intake',by:'Store G05'}]}))});
+  b.status='Checked in';
+  for(const w of state.booking.wait.filter(x=>x.replaces===b.id&&['Waiting','Offered','Review needed'].includes(x.status))){
+    w.status='Cancelled';const offer=state.booking.holds.find(x=>x.id===w.offerId);
+    if(offer&&offer.status==='Offered')offer.status='Cancelled';
+  }
+  bkHistory(b.customer,b.store,'Order '+orderId+' checked in');bkEvent('Garment intake recorded',b.customer,b.store);
+  changed('Order '+orderId+' created with individual garment IDs.');
+}
+
+</script>
+<script>
+'use strict';
+// Illustrative contract rule. Production uses reconciled accounting entries and a versioned contract.
+const financePeriod=t=>new Date(t+330*60000).toISOString().slice(0,7);
+const financeDate=t=>new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(t);
+function ensureFinanceState(){
+  const f=state.finance;
+  if(!f.ledger){
+    const period=financePeriod(now()),start=Date.parse(period+'-01T00:00:00+05:30');
+    const previousInvoice=f.invoice;
+    f.legacyReview=!!f.breakEven;
+    f.ruleVersion='Recovery v1';
+    f.rate=0.05;f.warningRatio=0.9;f.investment=f.investment||60000;
+    f.ledger=[{id:'BASE',at:start,revenue:f.revenue,costs:f.operatingCosts,eligible:f.eligibleBase}];
+    f.corrections=[];f.invoices={};f.alerts=[];f.alertKeys=[];
+    if(previousInvoice==='Sample invoice INV-001'){
+      const amount=Math.round(f.eligibleBase*f.rate);
+      f.invoices[period]={id:'INV-001',amount,accounted:amount,base:f.eligibleBase,ruleVersion:f.ruleVersion,issuedAt:start,adjustments:[]};
+      f.legacyReview=true;
+    }
+  }
+  f.closedPeriods=f.closedPeriods||{};
+  financeRefresh();
+}
+function financeSnapshot(period=financePeriod(now())){
+  const f=state.finance,reversed=new Set(f.corrections.map(c=>c.target));
+  const entries=f.ledger.filter(e=>!reversed.has(e.id)).slice().sort((a,b)=>a.at-b.at||a.order-b.order||0);
+  let recovery=0,cross=null,revenue=0,costs=0;
+  for(const e of entries){
+    recovery+=e.revenue-e.costs;revenue+=e.revenue;costs+=e.costs;
+    if(!cross&&recovery>f.investment)cross=e;
+  }
+  const base=cross?Math.max(0,entries.slice(entries.indexOf(cross)).filter(e=>financePeriod(e.at)===period).reduce((n,e)=>n+e.eligible,0)):0;
+  return {period,entries,recovery,revenue,costs,cross,base,royalty:Math.round(base*f.rate),
+    ratio:f.investment>0?recovery/f.investment:0};
+}
+function financeAlert(key,message){
+  const f=state.finance;if(f.alertKeys.includes(key))return;
+  f.alertKeys.push(key);f.alerts.unshift({at:now(),message});log(message);
+}
+function financeRefresh(){
+  const f=state.finance,s=financeSnapshot(),before=JSON.stringify([f.breakEven,f.eligibleBase,f.invoice,f.period,f.recovery,f.pendingAdjustments]);
+  f.breakEven=!!s.cross;f.revenue=s.revenue;f.operatingCosts=s.costs;f.recovery=s.recovery;
+  f.crossAt=s.cross?s.cross.at:null;f.eligibleBase=s.base;f.period=s.period;
+  if(!f.legacyReview&&!s.cross&&s.ratio>=f.warningRatio)financeAlert('near:'+f.ruleVersion,'Investment recovery reached '+Math.round(s.ratio*100)+'%. Accounts and owner alerted.');
+  if(!f.legacyReview&&s.cross)financeAlert('cross:'+s.cross.id,'Investment recovered. Royalty rule activated at the crossing entry.');
+  const inv=f.invoices[s.period];
+  f.adjustment=inv?s.royalty-inv.accounted:0;
+  f.pendingAdjustments=Object.entries(f.invoices).map(([period,i])=>({period,amount:financeSnapshot(period).royalty-i.accounted}))
+    .filter(a=>a.amount!==0);
+  f.invoice=f.legacyReview?'Reconciliation required':inv?
+    (f.adjustment?'Adjustment review required':'Sample invoice '+inv.id):
+    s.royalty>0?'Draft for tax review':'No invoice due';
+  const after=JSON.stringify([f.breakEven,f.eligibleBase,f.invoice,f.period,f.recovery,f.pendingAdjustments]);
+  if(before!==after)save();
+  return before!==after;
+}
+function royalty(){return financeSnapshot().royalty;}
+function financeProgress(){
+  const f=state.finance,s=financeSnapshot(),pct=Math.round(s.ratio*100);
+  const status=f.legacyReview?'Reconciliation required':s.cross?'Royalty active':s.ratio>=f.warningRatio?'Approaching recovery':'Recovering investment';
+  return card('<div class="row"><h2>Investment recovery</h2>'+pill(status,s.cross?'':s.ratio>=f.warningRatio?'warn':'')+'</div>'+
+    '<div class="metric">'+pct+'%</div><div class="barline"><span style="width:'+Math.max(0,Math.min(100,pct))+'%"></span></div>'+
+    '<p>'+money(s.recovery)+' net operating cash recovered against '+money(f.investment)+' approved investment.</p>'+
+    '<small>Rule '+esc(f.ruleVersion)+' · alert at '+Math.round(f.warningRatio*100)+'% · trigger above 100%</small>'+
+    (s.cross?'<p>Threshold crossed '+esc(financeDate(s.cross.at))+'. Royalty applies to eligible sales from the crossing entry.</p>':
+      '<p>Remaining to recover '+money(Math.max(0,f.investment-s.recovery))+'. Equality does not activate the example rule.</p>')+
+    (f.alerts.length?'<h3>Recovery alerts</h3>'+f.alerts.slice(0,4).map(a=>line('<small>'+esc(financeDate(a.at))+'</small><div>'+esc(a.message)+'</div>')).join(''):''));
+}
+function financeLedger(){
+  const f=state.finance,reversed=new Set(f.corrections.map(c=>c.target));
+  return card('<h2>Reconciled recovery ledger</h2><div class="scroll"><table><tr><th>Entry</th><th>Net receipts</th><th>Operating cash costs</th><th>Status</th></tr>'+
+    f.ledger.map(e=>'<tr><td>'+esc(e.id)+'<br><small>'+esc(financeDate(e.at))+'</small></td><td>'+money(e.revenue)+'</td><td>'+money(e.costs)+'</td><td>'+
+      (reversed.has(e.id)?'Reversed':'Reconciled')+'</td></tr>').join('')+'</table></div>'+
+    (f.corrections.length?'<h3>Corrections</h3>'+f.corrections.map(c=>line(esc(c.target)+' · '+esc(c.reason))).join(''):'')+
+    actions(btn('Simulate next reconciled entry','simulateSales()')+
+      (f.ledger.some(e=>e.id!=='BASE'&&!reversed.has(e.id))?btn('Reverse latest sample entry','reverseSale()'):'')+
+      (f.legacyReview?btn('Confirm reconciled sample baseline','confirmFinanceBaseline()',true):'')));
+}
+function simulateSales(){
+  if(!permitted('hq')||!online())return;
+  const f=state.finance,active=financeSnapshot(),near=active.ratio<0.9;
+  const e={id:'CASH-'+(++state.next),at:Math.max(now(),...f.ledger.map(x=>x.at+1)),
+    revenue:near?12000:25000,costs:near?5000:10000,eligible:near?12000:25000,order:state.next};
+  f.ledger.push(e);log('Reconciled cash entry '+e.id);financeRefresh();
+  changed('Reconciled entry recorded. Recovery and royalty recalculated.');
+}
+function reverseSale(){
+  if(!permitted('hq')||!online())return;
+  const f=state.finance,entry=financeSnapshot().entries.filter(e=>e.id!=='BASE').at(-1);if(!entry)return;
+  const wasCrossed=f.breakEven;
+  f.corrections.push({target:entry.id,at:now(),reason:'Sample reconciliation reversal'});
+  log('Reversed '+entry.id);financeRefresh();
+  if(wasCrossed&&!f.breakEven)financeAlert('reversal:'+entry.id,'Recovery trigger reversed. Accounts must review any issued invoice.');
+  changed('Entry reversed in the sample ledger. Existing invoices remain in the audit trail.');
+}
+function confirmFinanceBaseline(){
+  if(!permitted('hq'))return;
+  state.finance.legacyReview=false;log('Sample opening balance reconciled');financeRefresh();changed('Sample baseline confirmed.');
+}
+function closeFinancePeriod(){
+  if(!permitted('hq')||!online())return;
+  const f=state.finance,s=financeSnapshot();if(f.legacyReview||!s.cross||s.royalty<=0)return;
+  f.closedPeriods[s.period]=true;log('Sample month closed '+s.period);changed('Sample month closed for tax review.');
+}
+function issueInvoice(){
+  if(!permitted('hq')||!online())return;
+  financeRefresh();const f=state.finance,s=financeSnapshot();
+  if(f.legacyReview||!f.closedPeriods[s.period]||!s.cross||s.royalty<=0||f.invoices[s.period])return;
+  f.invoices[s.period]={id:'INV-'+(++state.next),amount:s.royalty,accounted:s.royalty,base:s.base,
+    ruleVersion:f.ruleVersion,issuedAt:now(),adjustments:[]};
+  log('Sample monthly invoice issued after tax review');financeRefresh();changed('Sample invoice issued. No tax document was sent.');
+}
+function approveFinanceAdjustment(period){
+  if(!permitted('hq')||!online())return;
+  financeRefresh();const f=state.finance,inv=f.invoices[period],amount=f.pendingAdjustments.find(a=>a.period===period)?.amount;
+  if(!inv||!amount||f.legacyReview)return;
+  inv.adjustments.push({id:'ADJ-'+(++state.next),amount,at:now()});
+  inv.accounted+=amount;log('Sample adjustment approved');financeRefresh();changed('Sample adjustment recorded after review.');
+}
+
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '₹' + Number(n).toLocaleString('en-IN');
+const now = () => Date.now() + clockOffset;
+const date = n => new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(n);
+const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
+const catalog = [
+  {sku:'HG-100',name:'Hangers · pack of 100',price:240,cost:180},
+  {sku:'PB-100',name:'Polybags · pack of 100',price:180,cost:135},
+  {sku:'TG-100',name:'Garment tags · pack of 100',price:95,cost:70},
+  {sku:'SV-5',name:'Approved solvent · 5 L',price:1450,cost:1150}
+];
+const taskTypes = ['Opening readiness','Luxury stain treatment','Machine filter cleaning'];
+const sla = {
+  P1:{label:'Store stopped or critical quality risk',response:15,resolution:240,continuous:true},
+  P2:{label:'Capacity reduced or recurring quality issue',response:240,resolution:540},
+  P3:{label:'Individual complaint or normal breakdown',response:540,resolution:1620},
+  P4:{label:'Routine question or request',response:1080,resolution:2700}
+};
+let role = 'owner', page = 'Today', simulatedOffline = false, clockOffset = 0;
+let state, db, writeChain = Promise.resolve(), storageWarning = '', notice = '', selected = '', draftPhotos = [];
+const online = () => navigator.onLine && !simulatedOffline;
+const businessAdd = (start, minutes) => {
+  let t = start, left = minutes;
+  const offset = 330 * 60000, day = 86400000;
+  while(left > 0){
+    const local = new Date(t + offset), dayStart = Math.floor((t + offset)/day)*day-offset;
+    const weekday = local.getUTCDay(), minute = local.getUTCHours()*60+local.getUTCMinutes();
+    if(weekday === 0 || minute >= 1080){t=dayStart+day+540*60000;continue;}
+    if(minute < 540){t=dayStart+540*60000;continue;}
+    const available = (dayStart+1080*60000-t)/60000;
+    const take = Math.min(left, available); t+=take*60000;left-=take;
+  }
+  return t;
+};
+function deadline(t,minutes){return sla[t.priority].continuous ? t.received+minutes*60000 : businessAdd(t.received,minutes);}
+function score(m){
+  if(m.garments < 30 || m.openingDays < 10 || m.skuDays < 10) return null;
+  return Math.round((35*m.onTime/m.garments + 30*(1-Math.min(m.complaints/m.garments/0.1,1)) +
+    20*m.openingDone/m.openingDays + 15*(1-Math.min(m.stockoutDays/m.skuDays/0.1,1)))*10)/10;
+}
+function sampleStores(week){
+  let seed = 2166136261;
+  for(const c of week) seed = Math.imul(seed ^ c.charCodeAt(0),16777619)>>>0;
+  const ids = Array.from({length:1000},(_,i)=>i+1);
+  for(let i=ids.length-1;i>0;i--){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const j=Math.floor(seed/4294967296*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];
+  }
+  return ids.slice(0,50);
+}
+function storeMetrics(id){
+  if(id===5) return {garments:1000,onTime:900,complaints:20,openingDays:20,openingDone:19,skuDays:300,stockoutDays:3};
+  const g=500+(id*37%900), late=15+(id*19%120), complaints=2+(id*11%65);
+  return {garments:g,onTime:g-late,complaints,openingDays:20,openingDone:14+id%7,skuDays:300,stockoutDays:id*7%32};
+}
+function initial(){
+  return {version:2,next:1041,demoOffset:0,ticketDraft:{},tasks:taskTypes.map((type,i)=>({id:'TASK-'+(101+i),type,
+    reference:['Daily opening','Job JOB-2082','Machine WM-02'][i],status:'Open',photos:[],draftPhotos:[]})),
+    tickets:[],orders:[],audits:{},services:[{id:'WM-02',name:'Washing machine',last:Date.now()-85*86400000,usage:940,threshold:1000,status:'Scheduled'}],
+    finance:{breakEven:false,revenue:120000,operatingCosts:70000,investment:60000,eligibleBase:120000,
+      overdue:0,invoice:'No invoice due',hold:false},usageReview:'Not reviewed',events:[]};
+}
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    if(!globalThis.indexedDB){reject(new Error('IndexedDB unavailable'));return;}
+    const request=indexedDB.open('anydry-store-desk',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('workspace');
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  });
+}
+function readState(){
+  return new Promise((resolve,reject)=>{
+    const r=db.transaction('workspace','readonly').objectStore('workspace').get('demo');
+    r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+  });
+}
+function save(){
+  const snapshot=structuredClone(state);
+  writeChain=writeChain.then(()=>new Promise((resolve,reject)=>{
+    if(!db){reject(new Error('Storage unavailable'));return;}
+    const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(snapshot,'demo');
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  })).catch(()=>{storageWarning='Local storage is unavailable. Keep this page open until changes are synced.';});
+}
+function log(action){state.events.unshift({at:now(),action});state.events=state.events.slice(0,100);}
+function changed(message){notice=message;save();render();}
+function permitted(...roles){return roles.includes(role);}
+function go(p){if(!rolePages[role].includes(p))return;page=p;selected='';notice='';draftPhotos=[];render();}
+function switchRole(r){role=r;go(r==='hq'?'Control desk':r==='customer'?'Book a visit':'Today');}
+function toggleNetwork(){simulatedOffline=!simulatedOffline;if(online())sync();else render();}
+function sync(){
+  if(!online())return;
+  let count=0;
+  for(const t of state.tasks) if(t.status==='Pending sync'){
+    if(t.photos.length>=2 && t.photos.length<=3){t.status='Complete';t.received=now();count++;log('Task receipt '+t.id);}
+    else {t.status='Needs review';}
+  }
+  for(const t of state.tickets) if(t.status==='Pending sync'){
+    t.status='New';t.received=now();count++;log('Request received '+t.id);
+  }
+  if(count){notice=count+' queued item(s) synced. Server receipts recorded.';save();}
+  render();
+}
+function evaluate(){
+  let changed=false;
+  for(const t of state.tickets){
+    if(!t.received || ['Closed','Resolved'].includes(t.status))continue;
+    const policy=sla[t.priority], halfway=deadline(t,policy.response/2);
+    if(!t.firstTouch && now()>=halfway && !t.escalated){
+      t.escalated=true;t.escalatedAt=now();log('Regional manager alerted for '+t.id);changed=true;
+    }
+    if(now()>=deadline(t,policy.response) && !t.responseBreach && !t.firstTouch){
+      t.responseBreach=true;log('Response breach '+t.id);changed=true;
+    }
+    if(now()>=deadline(t,policy.resolution/2) && !t.resolutionEscalated){
+      t.resolutionEscalated=true;log('Resolution review '+t.id);changed=true;
+    }
+    if(now()>=deadline(t,policy.resolution) && !t.resolutionBreach){
+      t.resolutionBreach=true;log('Resolution breach '+t.id);changed=true;
+    }
+    if(t.nextUpdate && now()>=t.nextUpdate && !t.updateOverdue){
+      t.updateOverdue=true;log('Next update overdue, regional manager alerted for '+t.id);changed=true;
+    }
+  }
+  if(changed)save();
+}
+function head(k,t,d){return '<div class="eyebrow">'+esc(k)+'</div><h1>'+esc(t)+'</h1><div class="muted">'+esc(d)+'</div>';}
+function card(s){return '<section class="card">'+s+'</section>';}
+function pill(s,kind=''){return '<span class="pill '+kind+'">'+esc(s)+'</span>';}
+function btn(label,action,primary=false){return '<button '+(primary?'class="primary" ':'')+'onclick="'+action+'">'+esc(label)+'</button>';}
+function navButton(p){return btn(p,"go('"+p+"')");}
+function metric(label,value,sub){return '<div class="card"><small>'+esc(label)+'</small><div class="metric">'+esc(value)+'</div><small>'+esc(sub)+'</small></div>';}
+const grid = s => '<div class="grid">'+s+'</div>';
+const actions = s => '<div class="actions">'+s+'</div>';
+const line = s => '<div class="line">'+s+'</div>';
+const rolePages={owner:['Today','Sales & royalty','Tasks','Supplies','Requests','Scorecard','Maintenance','Bookings','Garment tracking','Customer CRM','Library'],
+  staff:['Today','Tasks','Requests'],hq:['Control desk','Quality audit','Store reviews','Procurement','Accounts','Maintenance','Capacity & waitlist','Garment tracking','Customer CRM'],
+  customer:['Book a visit','My bookings']};
+function render(){
+  if(!state)return;
+  evaluate();
+  $('switch').innerHTML=[['owner','Owner'],['staff','Store staff'],['hq','HQ team'],['customer','Customer']].map(([r,l])=>
+    '<button class="'+(role===r?'active':'')+'" onclick="switchRole(\''+r+'\')">'+l+'</button>').join('');
+  const pending=state.tasks.filter(t=>t.status==='Pending sync').length+state.tickets.filter(t=>t.status==='Pending sync').length;
+  $('connection').textContent=(online()?'Online':'Offline')+' · '+pending+' item(s) waiting to sync';
+  $('network').textContent=simulatedOffline?'Reconnect demo':'Simulate offline';
+  $('nav').innerHTML=rolePages[role].map(p=>'<button class="'+(page===p?'active':'')+'" onclick="go(\''+p+'\')">'+esc(p)+'</button>').join('');
+  let h=notice?'<div class="notice" role="status">'+esc(notice)+'</div>':'';
+  if(storageWarning)h+='<div class="notice">'+esc(storageWarning)+'</div>';
+  if(page==='Today')h+=today();
+  if(page==='Sales & royalty')h+=sales();
+  if(page==='Tasks')h+=tasks();
+  if(page==='Supplies')h+=supplies();
+  if(page==='Requests')h+=requests();
+  if(page==='Scorecard')h+=scorecard();
+  if(page==='Maintenance')h+=maintenance();
+  if(page==='Library')h+=library();
+  if(page==='Control desk')h+=control();
+  if(page==='Quality audit')h+=audits();
+  if(page==='Store reviews')h+=storeReviews();
+  if(page==='Procurement')h+=procurement();
+  if(page==='Accounts')h+=accounts();
+  if(page==='Book a visit')h+=bookingForm();
+  if(page==='My bookings')h+=myBookings();
+  if(page==='Bookings')h+=storeBookings();
+  if(page==='Customer CRM')h+=customerCRM();
+  if(page==='Capacity & waitlist')h+=capacityDesk();
+  if(page==='Garment tracking')h+=garmentDesk();
+  $('main').innerHTML=h;
+  if(page==='Requests')restoreTicketDraft();
+  if(page==='Tasks')restorePhotoDrafts();
+  if(page==='Quality audit')showAudit();
+  if(page==='Store reviews')showStoreReview();
+  if(page==='Book a visit')updateBookingPreview();
+  if(page==='Customer CRM')showCRMRecord();
+  if(page==='Capacity & waitlist')showCapacityImpact();
+}
+function today(){
+  const open=state.tasks.filter(t=>t.status!=='Complete').length;
+  if(role==='staff')return head('Store G05','Today at the store','Capture task evidence and report issues.')+
+    grid(metric('Tasks open',open,'Includes items waiting for sync')+metric('Requests',state.tickets.filter(t=>t.status!=='Closed').length,'Store G05'))+
+    card('<h2>Store actions</h2>'+actions(navButton('Tasks')+navButton('Requests')));
+  return head('Gurugram · Store G05','Good morning, Manish','Your store at a glance. Sales and accounts data are illustrative.')+
+    grid(metric('Yesterday’s net sales',online()?money(18400):'Offline',online()?'Synced 06:10':'Connect to view')+
+    metric('Monthly royalty',online()?money(royalty()):'Offline',!online()?'Connect to view':state.finance.breakEven?'Provisional · threshold reached':'Provisional · below break-even')+
+    metric('Tasks to complete',open,'Photo evidence required'))+
+    (online()&&(state.finance.legacyReview||state.finance.breakEven||financeSnapshot().ratio>=state.finance.warningRatio)?
+      card('<h2>Investment alert</h2><p>'+esc(state.finance.legacyReview?'Reconciliation required':state.finance.breakEven?'Royalty rule activated.':'Investment recovery is approaching the threshold.')+'</p>'+actions(navButton('Sales & royalty'))):'')+
+    card('<h2>Store actions</h2>'+actions(navButton('Tasks')+navButton('Supplies')+navButton('Requests')+navButton('Scorecard')));
+}
+function sales(){
+  if(!online())return head('Store G05','Sales & royalty','Connect to view financial information.');
+  return head('Store G05','Sales & royalty','Source is order management and accounts. Last sync 06:10.')+
+    grid(metric('29 Dec net sales',money(18400),'Gross '+money(19200)+' less refunds '+money(800))+
+    metric('Monthly royalty',money(royalty()),state.finance.breakEven?'Provisional · threshold reached':'Provisional · threshold not reached'))+
+    financeProgress()+
+    card('<h2>Statement</h2><p>Eligible sales this month '+money(state.finance.eligibleBase)+' × '+Math.round(state.finance.rate*100)+'% contract rate. Accounts confirms the final statement.</p>'+
+    actions(btn('Dispute a figure',"go('Requests')")));
+}
+function tasks(){
+  const rows=state.tasks.map(t=>{
+    const photos=t.photos.map(p=>'<div><img src="'+esc(p.url)+'" alt="Task evidence"><small>'+esc(date(p.at))+'</small></div>').join('');
+    return line('<div class="row"><h3>'+esc(t.type)+'</h3>'+pill(t.status,t.status==='Pending sync'?'warn':'')+'</div>'+
+      '<small>'+esc(t.id)+' · '+esc(t.reference||'Assigned task')+' · '+t.photos.length+' photo(s)</small><div class="photos">'+photos+'</div>'+
+      (t.status==='Open'||t.status==='Needs review'?
+      '<form class="form" onsubmit="submitTask(event,\''+t.id+'\')"><label for="photo-'+t.id+'">Add 2–3 photos</label>'+
+      '<input id="photo-'+t.id+'" type="file" accept="image/*" capture="environment" multiple onchange="previewPhotos(this,\''+t.id+'\')">'+
+      '<div id="preview-'+t.id+'" class="photos"></div><label class="check"><input type="checkbox" required> I completed the approved task procedure</label>'+
+      '<div class="actions"><button class="primary">Submit evidence</button></div></form>':'')+
+      (t.received?'<small> · Receipt '+esc(date(t.received))+'</small>':''));
+  }).join('');
+  return head('Quality tasks','Tasks & photos','Evidence is checked on sync. Avoid faces, names and garment labels.')+
+    card('<h2>Assigned tasks</h2>'+rows);
+}
+let pendingPhotos = {};
+async function previewPhotos(input,id){
+  const files=Array.from(input.files);
+  const task=state.tasks.find(t=>t.id===id),previous=task.draftPhotos||[];
+  if(!files.length)return;
+  if(files.length+previous.length>3){notice='Remove the draft photos before adding more than three.';input.value='';return;}
+  input.disabled=true;
+  try{
+    const photos=await Promise.all(files.map(readPhoto));
+    task.draftPhotos=previous.concat(photos);pendingPhotos[id]=task.draftPhotos;save();showPhotoDraft(id);
+  }catch(e){$('preview-'+id).textContent='Could not read the image. Choose another file.';}
+  finally{input.disabled=false;input.value='';}
+}
+function readPhoto(file){
+  return new Promise((resolve,reject)=>{
+    const image=new Image(), url=URL.createObjectURL(file), captured=now();
+    image.onload=()=>{
+      const scale=Math.min(1,1000/Math.max(image.width,image.height));
+      const c=document.createElement('canvas');c.width=Math.round(image.width*scale);c.height=Math.round(image.height*scale);
+      c.getContext('2d').drawImage(image,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      resolve({url:c.toDataURL('image/jpeg',0.72),at:captured});
+    };
+    image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Invalid image'));};image.src=url;
+  });
+}
+function submitTask(e,id){
+  e.preventDefault();if(!permitted('owner','staff'))return;
+  const t=state.tasks.find(x=>x.id===id),photos=pendingPhotos[id]||t?.draftPhotos||[];
+  if(!t||!['Open','Needs review'].includes(t.status))return;
+  if(photos.length<2||photos.length>3){$('preview-'+id).textContent='Add two or three photos before submitting.';return;}
+  if(new Set(photos.map(p=>p.url)).size!==photos.length){$('preview-'+id).textContent='Use distinct photos for each view. Clear the draft and capture again.';return;}
+  t.photos=photos;t.draftPhotos=[];t.status='Pending sync';t.clientId=uid();delete pendingPhotos[id];
+  log('Evidence captured '+id);changed('Evidence saved locally. '+(online()?'Syncing for validation.':'Waiting for connectivity.'));
+  if(online())sync();
+}
+function supplies(){
+  if(!online())return head('Supply desk','Central catalog','Connect to approve an order.');
+  const hold=state.finance.hold,exception=state.finance.exceptionUntil>now();
+  return head('Store G05','Central catalog','Core consumables use approved SKUs and prices.')+
+    (hold?card(pill('Order hold','red')+'<p>'+(exception?'One essential solvent pack is approved until '+date(state.finance.exceptionUntil)+'.':'Accounts has placed a reviewed hold. Request an essential supply exception.')+'</p>'+
+      btn('Request exception',"go('Requests')")):'')+
+    card('<h2>Approve an order</h2><form class="form" onsubmit="placeOrder(event)"><label>Approved item</label><select id="sku">'+
+      catalog.map(x=>'<option value="'+x.sku+'">'+esc(x.name)+' · '+money(x.price)+'</option>').join('')+
+      '</select><label>Number of packs</label><input id="quantity" type="number" min="1" max="50" value="2" required>'+
+      '<label class="check"><input type="checkbox" required> I approve this purchase for G05</label>'+
+      '<div class="actions"><button class="primary" '+(hold&&!exception?'disabled':'')+'>Approve and submit</button></div></form>')+
+    card('<h2>Order history</h2>'+(state.orders.length?state.orders.map(o=>line('<b>'+esc(o.id)+' · '+esc(o.item)+'</b><div>'+o.qty+' packs · '+money(o.total)+' · '+esc(o.status)+'</div>')).join(''):'<p class="muted">No orders yet.</p>'));
+}
+function placeOrder(e){
+  e.preventDefault();if(!permitted('owner')||!online())return;
+  const item=catalog.find(x=>x.sku===$('sku').value),qty=Number($('quantity').value);
+  if(!item||!Number.isInteger(qty)||qty<1||qty>50)return;
+  if(state.finance.hold&&!(state.finance.exceptionUntil>now()&&item.sku==='SV-5'&&qty===1)){
+    changed('Hold applies. Only one approved essential solvent pack can be ordered.');return;
+  }
+  if(state.finance.hold)state.finance.exceptionUntil=0;
+  const id='PO-'+(++state.next);state.orders.unshift({id,item:item.name,sku:item.sku,qty,total:qty*item.price,status:'Pending confirmation',clientId:uid()});
+  log('Owner approved '+id);changed('Order '+id+' submitted for stock confirmation.');
+}
+function requests(){
+  const rows=state.tickets.filter(t=>(t.store||'G05')==='G05').map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.status,t.status==='Pending sync'?'warn':'')+'</div>'+
+    '<small>'+esc(t.priority)+' · '+esc(t.detail)+'</small><p>'+esc(t.update||'Awaiting assignment')+'</p>'+
+    (t.status==='Resolved'&&role==='owner'?btn('Confirm and close',"closeTicket('"+t.id+"')"):'') )).join('');
+  return head('Support desk','Requests','Capture a ticket offline. The response clock starts when HQ receives it.')+
+    card('<h2>Report an issue</h2><form class="form" onsubmit="submitTicket(event)"><label>Category</label><select id="category" onchange="toggleMachine()"><option>Machine breakdown</option><option>Customer complaint</option><option>Supply exception</option><option>Finance query</option><option>Routine request</option></select>'+
+    '<label id="machineLabel">Machine ID</label><input id="machine" required placeholder="WM-02">'+
+    '<label>Impact</label><select id="impact"><option>Store stopped</option><option>Capacity reduced</option><option>Individual issue</option><option>Routine</option></select>'+
+    '<label>Details</label><textarea id="detail" required placeholder="Describe the issue and its impact"></textarea>'+
+    '<div class="actions"><button class="primary">Submit request</button></div></form>')+
+    card('<h2>Store requests</h2>'+(rows||'<p class="muted">No requests yet.</p>'));
+}
+function toggleMachine(){
+  const required=$('category').value==='Machine breakdown';
+  $('machine').required=required;$('machine').disabled=!required;$('machineLabel').style.display=required?'block':'none';
+  $('machine').style.display=required?'block':'none';
+}
+function submitTicket(e){
+  e.preventDefault();if(!permitted('owner','staff'))return;
+  const category=$('category').value,impact=$('impact').value;
+  const priority=impact==='Store stopped'?'P1':impact==='Capacity reduced'?'P2':impact==='Individual issue'?'P3':'P4';
+  const id='REQ-'+(++state.next);
+  state.tickets.unshift({id,store:'G05',category,priority,detail:($('machine').disabled?'':$('machine').value.trim()+' · ')+$('detail').value.trim(),
+    status:'Pending sync',clientId:uid(),captured:now(),update:'Saved locally'});
+  state.ticketDrafts=state.ticketDrafts||{};state.ticketDrafts[role]={};log('Request captured '+id);changed('Request '+id+' saved locally.');if(online())sync();
+}
+function closeTicket(id){
+  if(!permitted('owner')||!online())return;
+  const t=state.tickets.find(x=>x.id===id);if(t&&t.status==='Resolved'){t.status='Closed';log('Store confirmed '+id);changed('Request closed.');}
+}
+function weekKey(){
+  const offset=330*60000,day=86400000,t=now()+offset,d=new Date(t);
+  const start=Math.floor(t/day)*day-((d.getUTCDay()+6)%7)*day;
+  return new Date(start).toISOString().slice(0,10);
+}
+function rankedStores(){
+  return Array.from({length:1000},(_,i)=>({id:i+1,score:score(storeMetrics(i+1))}))
+    .filter(x=>x.score!==null).sort((a,b)=>a.score-b.score||a.id-b.id);
+}
+function storeCode(id){return 'G'+String(id).padStart(2,'0');}
+function monthKey(){return new Date(now()+330*60000).toISOString().slice(0,7);}
+function storeReviews(){
+  const flagged=rankedStores().slice(0,100),saved=state.storeReviews||{};
+  return head('HQ quality','Monthly store reviews','The lowest scoring tenth of comparable stores needs regional review.')+
+    grid(metric('Flagged stores',flagged.length,'100 of 1,000 comparable stores')+
+      metric('Review plans',flagged.filter(x=>saved[monthKey()+'-'+x.id]).length,'Current month'))+
+    card('<h2>Assign a review</h2><form class="form" onsubmit="saveStoreReview(event)"><label>Flagged store</label>'+
+      '<select id="reviewStore" onchange="showStoreReview()">'+flagged.map(x=>'<option value="'+x.id+'">'+storeCode(x.id)+' · '+x.score+'/100</option>').join('')+
+      '</select><div id="reviewContext"></div><label>Action</label><select id="reviewAction"><option>Regional visit</option><option>Retraining</option><option>Review data quality</option></select>'+
+      '<label>Due date</label><input id="reviewDue" type="date" required><label>Reason</label><textarea id="reviewReason" required></textarea>'+
+      '<div class="actions"><button class="primary">Assign to regional manager</button></div></form>');
+}
+function showStoreReview(){
+  const id=Number($('reviewStore').value),m=storeMetrics(id),prior=state.storeReviews?.[monthKey()+'-'+id];
+  $('reviewContext').innerHTML='<p class="muted">On time '+(100*m.onTime/m.garments).toFixed(1)+'% · complaints '+
+    (100*m.complaints/m.garments).toFixed(1)+'% · opening '+(100*m.openingDone/m.openingDays).toFixed(1)+'%</p>'+
+    (prior?'<p>'+pill(prior.action)+' Due '+esc(prior.due)+'</p>':'');
+}
+function saveStoreReview(e){
+  e.preventDefault();if(!permitted('hq'))return;
+  const id=Number($('reviewStore').value);if(!rankedStores().slice(0,100).some(x=>x.id===id))return;
+  state.storeReviews=state.storeReviews||{};state.storeReviews[monthKey()+'-'+id]={action:$('reviewAction').value,
+    due:$('reviewDue').value,reason:$('reviewReason').value.trim(),owner:'Regional manager'};
+  log('Review assigned '+storeCode(id));changed('Regional review plan saved.');
+}
+function scorecard(){
+  const m=storeMetrics(5),s=score(m),rank=rankedStores(),pos=rank.findIndex(x=>x.id===5)+1;
+  const rows=[['On time returns',m.onTime/m.garments,35],['Complaint or rewash',m.complaints/m.garments,30],
+    ['Opening completion',m.openingDone/m.openingDays,20],['Stockout SKU days',m.stockoutDays/m.skuDays,15]];
+  return head('Monthly quality','Store scorecard','Illustrative monthly data for G05. Lower complaint and stockout rates earn more points.')+
+    grid(metric('Store score',s===null?'Provisional':s+'/100','Monthly review')+metric('Regional review',pos<=100?'Flagged':'Standard','Rank '+pos+' of '+rank.length+' comparable stores'))+
+    card('<h2>Score breakdown</h2>'+rows.map(([label,rate,weight],i)=>{
+      const pts=i===1||i===3?weight*(1-Math.min(rate/0.1,1)):weight*rate;
+      return line('<div class="row"><b>'+label+'</b><span>'+(rate*100).toFixed(1)+'% · '+pts.toFixed(1)+'/'+weight+'</span></div>'+
+        '<div class="barline"><span style="width:'+Math.max(0,pts/weight*100)+'%"></span></div>');
+    }).join('')+'<p class="muted">At least 30 garments, 10 opening days and 10 monitored SKU days are required. Regional review checks context and data quality.</p>');
+}
+function audits(){
+  const week=weekKey(),sample=sampleStores(week),done=sample.filter(id=>state.audits[week+'-'+id]).length;
+  const options=sample.map(id=>'<option value="'+id+'">'+storeCode(id)+(state.audits[week+'-'+id]?' · reviewed':'')+'</option>').join('');
+  const actual=state.tasks.filter(t=>t.status==='Complete');
+  return head('HQ quality','Weekly audit','Week of '+week+' · 50 randomly selected stores from 1,000 active stores.')+
+    grid(metric('Sample size','50 / 1,000','One task per selected store')+metric('Reviewed',done+'/50','Random sample only'))+
+    card('<h2>Review evidence</h2><form class="form" onsubmit="reviewAudit(event)"><label>Sampled store</label><select id="auditStore" onchange="showAudit()">'+options+'</select>'+
+      '<div id="auditEvidence"></div><label>Finding</label><select id="finding"><option>Accept</option><option>Request fresh evidence</option></select>'+
+      '<label>Review note</label><textarea id="auditNote" required placeholder="Record what you checked"></textarea>'+
+      '<div class="actions"><button class="primary">Save audit</button></div></form>')+
+    card('<h2>Targeted follow up</h2><p>Risk alerts and rejected evidence are reviewed separately from the random sample.</p>'+
+      (actual.length?actual.map(t=>line('<b>'+esc(t.id)+' · '+esc(t.type)+'</b> '+pill('Evidence received')+
+        '<div class="photos">'+t.photos.map(p=>'<div><img src="'+esc(p.url)+'" alt="Submitted evidence"><small>'+esc(date(p.at))+'</small></div>').join('')+'</div>'+
+        actions(btn('Request fresh evidence','rejectTaskIndex('+state.tasks.indexOf(t)+')')))).join(''):'<p class="muted">No G05 evidence has been submitted yet.</p>'));
+}
+function showAudit(){
+  const id=Number($('auditStore').value),week=weekKey();
+  const prior=state.audits[week+'-'+id],task=id===5?state.tasks.find(t=>t.status==='Complete'):null;
+  const evidence=task?task.photos.map(p=>'<div><img src="'+esc(p.url)+'" alt="Submitted evidence"><small>'+esc(date(p.at))+'</small></div>').join(''):
+    '<div class="sample">Sample opening photo 1</div><div class="sample">Sample opening photo 2</div>';
+  $('auditEvidence').innerHTML='<div class="photos">'+evidence+'</div>'+
+    '<small>'+(task?esc(task.type)+' · received '+esc(date(task.received)):'Fictional evidence for '+storeCode(id))+'</small>'+
+    (prior?'<p>'+pill(prior.finding)+' '+esc(prior.note)+'</p>':'');
+}
+function reviewAudit(e){
+  e.preventDefault();if(!permitted('hq'))return;
+  const id=Number($('auditStore').value),key=weekKey()+'-'+id;
+  if(!sampleStores(weekKey()).includes(id))return;
+  state.audits[key]={finding:$('finding').value,note:$('auditNote').value.trim(),at:now()};
+  if(id===5&&$('finding').value==='Request fresh evidence'){
+    const t=state.tasks.find(x=>x.status==='Complete');if(t)t.status='Needs review';
+  }
+  log('Audit reviewed '+storeCode(id));changed('Audit finding saved.');
+  if($('auditStore'))showAudit();
+}
+function rejectTask(id){
+  if(!permitted('hq'))return;
+  const t=state.tasks.find(x=>x.id===id);
+  if(t&&t.status==='Complete'){t.status='Needs review';log('Evidence rejected '+id);changed('Store must submit fresh evidence.');}
+}
+function rejectTaskIndex(i){if(state.tasks[i])rejectTask(state.tasks[i].id);}
+function usageExample(){
+  return '<p>Estimated use = opening stock + receipts + transfers in − closing stock − transfers out − waste.</p>'+
+    '<div class="scroll"><table><tr><th>Measure</th><th>Polybag units</th></tr><tr><td>Garments processed</td><td>1,000</td></tr>'+
+    '<tr><td>Opening + received</td><td>600 + 400</td></tr><tr><td>Closing / waste / transfers</td><td>0 / 0 / 0</td></tr>'+
+    '<tr><td>Estimated use / expected</td><td>1,000 / 1,000</td></tr></table></div>';
+}
+function procurement(){
+  return head('HQ supply desk','Procurement & usage','Approved catalog and stock reconciliation for G05.')+
+    card('<h2>Core catalog</h2>'+catalog.map(x=>line('<div class="row"><b>'+esc(x.name)+'</b>'+pill(x.sku)+'</div><small>'+money(x.price)+' per pack · landed '+money(x.cost)+' · gross margin '+((x.price-x.cost)/x.price*100).toFixed(1)+'%</small>')).join(''))+
+    card('<h2>Usage check</h2>'+usageExample()+
+      '<p class="muted">An order of 400 alone does not indicate leakage. Review variance above 20% for two periods after reconciling stock and service mix.</p>'+
+      '<form onsubmit="checkUsage(event)"><label>Period</label><select id="period"><option value="A">Period A</option><option value="B">Period B</option></select>'+
+      '<label>Closing stock</label><input id="closing" type="number" min="0" max="2000" value="0" required>'+
+      '<div class="actions"><button class="primary">Calculate variance</button></div></form>'+
+      '<p>'+pill(state.usageReview,state.usageReview==='Review required'?'warn':'')+'</p>')+
+    card('<h2>Supply orders</h2>'+(state.orders.length?state.orders.map(o=>line('<b>'+esc(o.id)+' · '+esc(o.item)+'</b>'+
+      '<p>'+o.qty+' packs · '+money(o.total)+' · '+esc(o.status)+'</p>'+
+      (o.status==='Pending confirmation'?btn('Confirm stock',"confirmOrder('"+o.id+"')"):'') )).join(''):'<p class="muted">No orders yet.</p>'));
+}
+function checkUsage(e){
+  e.preventDefault();if(!permitted('hq'))return;
+  const closing=Number($('closing').value),used=1000-closing,variance=(used-1000)/1000*100;
+  if(used<0){changed('Stock count exceeds available stock. Reconcile receipts and transfers.');return;}
+  state.usagePeriods=state.usagePeriods||{};state.usagePeriods[$('period').value]=variance;
+  const values=Object.values(state.usagePeriods),high=values.filter(v=>Math.abs(v)>20).length;
+  state.usageReview=high>=2?'Review required':high===1?'Watch · one period':'Within threshold';
+  log('Usage checked');changed('Estimated use '+used+' units. Variance '+variance.toFixed(1)+'%. '+state.usageReview+'.');
+}
+function confirmOrder(id){
+  if(!permitted('hq'))return;
+  const o=state.orders.find(x=>x.id===id);if(o&&o.status==='Pending confirmation'){o.status='Confirmed';log('Stock confirmed '+id);changed('Order confirmed.');}
+}
+function accounts(){
+  if(!online())return head('HQ accounts','Royalty & receivables','Connect to view financial information.');
+  const f=state.finance;
+  return head('HQ accounts','Royalty & receivables','Accounts reviews the contract rule and tax treatment before issuing an invoice.')+
+    financeProgress()+
+    card('<h2>Monthly royalty</h2><p>Eligible sales '+money(f.eligibleBase)+' · rate '+Math.round(f.rate*100)+'%</p>'+
+      '<div class="metric">'+money(royalty())+'</div><p>Invoice status '+pill(f.invoice)+'</p>'+
+      (f.legacyReview?'<p>Reconcile the imported baseline before issuing.</p>':'')+
+      (f.invoice==='Draft for tax review'?actions(f.closedPeriods[f.period]?
+        btn('Confirm tax review and issue sample','issueInvoice()',true):btn('Close sample month','closeFinancePeriod()',true)):'')+
+      (!f.legacyReview?f.pendingAdjustments.map(a=>'<p>'+esc(a.period)+' adjustment '+money(a.amount)+' requires review.</p>'+
+        actions(btn('Approve sample adjustment',"approveFinanceAdjustment('"+a.period+"')",true))).join(''):'')+
+      Object.entries(f.invoices).map(([period,i])=>line('<b>'+esc(i.id)+' · '+esc(period)+'</b><p>Original '+money(i.amount)+
+        ' · accounted '+money(i.accounted)+'</p>'+i.adjustments.map(a=>'<small>'+esc(a.id)+' · '+money(a.amount)+'</small>').join('<br>'))).join(''))+
+    financeLedger()+
+    card('<h2>Overdue policy</h2><form class="form" onsubmit="setOverdue(event)"><label>Days overdue</label>'+
+      '<input id="days" type="number" min="0" max="365" value="'+f.overdue+'" required>'+
+      '<div class="actions"><button class="primary">Evaluate policy</button></div></form>'+
+      '<p>'+pill(f.hold?'Reviewed order hold':'No order hold',f.hold?'red':'')+'</p>'+
+      '<p>'+(f.overdue>=7?'Reminder due at day 7.':'Reminder begins at day 7.')+' '+(f.overdue>=30?'Hold review required.':'Hold review begins at day 30.')+'</p>'+
+      (f.overdue>=30&&!f.hold?btn('Approve hold after notice','approveHold()',true):'')+
+      (f.hold?actions(btn('Release after payment','releaseHold()')+btn('Approve essential supply exception','essentialException()')):'')+
+      (f.exceptionUntil>now()?'<p>'+pill('One essential order exception approved','warn')+'</p>':''));
+}
+function setOverdue(e){e.preventDefault();if(!permitted('hq'))return;state.finance.overdue=Number($('days').value);
+  if(state.finance.overdue>=7&&!state.finance.reminded){state.finance.reminded=true;log('Day 7 reminder queued');}
+  if(state.finance.overdue<7)state.finance.reminded=false;
+  if(state.finance.overdue<30){state.finance.hold=false;state.finance.exceptionUntil=0;}log('Overdue policy evaluated');changed('Policy evaluated.');}
+function approveHold(){if(!permitted('hq')||state.finance.overdue<30)return;state.finance.hold=true;log('Reviewed hold approved');changed('Hold recorded after notice and review.');}
+function releaseHold(){if(!permitted('hq'))return;state.finance.hold=false;state.finance.overdue=0;state.finance.exceptionUntil=0;state.finance.reminded=false;log('Payment reconciled');changed('Payment reconciled and hold released.');}
+function essentialException(){if(!permitted('hq')||!state.finance.hold)return;state.finance.exceptionUntil=now()+86400000;log('Essential exception approved');changed('One essential solvent pack approved for 24 hours.');}
+function control(){
+  const rows=state.tickets.filter(t=>t.status!=='Pending sync').slice().sort((a,b)=>a.priority.localeCompare(b.priority)||a.received-b.received);
+  const open=rows.filter(t=>!['Closed','Resolved'].includes(t.status));
+  return head('HQ operations','Control desk','Prioritise by impact and the time remaining to the next service target.')+
+    grid(metric('Open requests',open.length,'All received requests')+
+    metric('Regional alerts',open.filter(t=>t.escalated).length,'Untouched at half response window')+
+    metric('Response breaches',open.filter(t=>t.responseBreach).length,'Human acknowledgement'))+
+    card('<div class="row"><h2>Request queue</h2>'+btn('Advance demo clock 8 min','advanceClock()')+'</div>'+
+      (rows.length?rows.map(t=>line('<div class="row"><b>'+esc(t.id)+' · '+esc(t.category)+'</b>'+pill(t.priority,t.priority==='P1'?'red':'warn')+'</div>'+
+      '<p>'+esc(t.detail)+'</p><small>'+esc(t.store||'G05')+' · '+esc(t.status)+' · Response due '+esc(date(deadline(t,sla[t.priority].response)))+'</small>'+
+      (t.escalated?'<p>'+pill('Regional manager alerted','red')+'</p>':'')+
+      (t.resolutionEscalated?'<p>'+pill(t.resolutionBreach?'Resolution overdue':'Resolution review due','warn')+'</p>':'')+
+      (t.updateOverdue?'<p>'+pill('Next update overdue','red')+'</p>':'')+
+      (!['Closed','Resolved'].includes(t.status)?actions(btn('Acknowledge and update',"selectTicket('"+t.id+"')")):'')
+      )).join(''):'<p class="muted">Submit a request from the store view to see it here.</p>'))+
+    (selected?ticketEditor():'')+
+    card('<h2>Activity log</h2>'+(state.events.slice(0,8).map(e=>line('<small>'+esc(date(e.at))+'</small><div>'+esc(e.action)+'</div>')).join('')||'<p class="muted">No activity yet.</p>'));
+}
+function selectTicket(id){if(!permitted('hq'))return;selected=id;notice='';render();$('editor')?.scrollIntoView({behavior:'smooth'});}
+function ticketEditor(){
+  const t=state.tickets.find(x=>x.id===selected);if(!t)return '';
+  return '<section class="card form" id="editor"><h2>'+esc(t.id)+' · Update request</h2>'+
+    '<form onsubmit="updateTicket(event,\''+t.id+'\')"><label>Assigned desk</label><select id="assignee"><option>Equipment support</option><option>Regional operations</option><option>Finance desk</option><option>Supply desk</option></select>'+
+    '<label>Status</label><select id="nextStatus"><option>Assigned</option><option>In progress</option><option>Waiting on vendor</option><option>Resolved</option></select>'+
+    '<label class="check"><input id="verified" type="checkbox"> Restoration verified for a resolved request</label>'+
+    '<label>Next update in hours</label><input id="nextHours" type="number" min="1" max="'+(t.priority==='P1'?1:48)+'" value="1" required>'+
+    '<label>Store update</label><textarea id="ticketUpdate" required placeholder="Record the action and next update"></textarea>'+
+    '<div class="actions"><button class="primary">Save update</button></div></form></section>';
+}
+function updateTicket(e,id){
+  e.preventDefault();if(!permitted('hq'))return;
+  const t=state.tickets.find(x=>x.id===id);if(!t)return;
+  if($('nextStatus').value==='Resolved'&&!$('verified').checked){notice='Verify restoration before resolving the request.';$('verified').focus();return;}
+  if(t.waitStarted && $('nextStatus').value!=='Waiting on vendor'){
+    t.waitMs=(t.waitMs||0)+now()-t.waitStarted;t.waitStarted=null;
+  }
+  if($('nextStatus').value==='Waiting on vendor'&&!t.waitStarted)t.waitStarted=now();
+  t.firstTouch=t.firstTouch||now();t.assignee=$('assignee').value;t.status=$('nextStatus').value;
+  t.nextUpdate=t.status==='Resolved'?null:now()+Number($('nextHours').value)*3600000;t.updateOverdue=false;
+  t.update=t.assignee+' · '+$('ticketUpdate').value.trim();log('Human update '+id);
+  if(t.customer&&t.status==='Resolved')bkHistory(t.customer,t.store,'Complaint '+id+' resolved');
+  selected='';changed('Update posted to the store.');
+}
+function advanceClock(){
+  if(!permitted('hq'))return;
+  clockOffset+=8*60000;state.demoOffset=clockOffset;save();changed('Demo clock advanced eight minutes. Service targets recalculated.');
+}
+function maintenance(){
+  const m=state.services[0],due=m.last+90*86400000,usage=m.usage>=m.threshold;
+  return head('Machine register','Preventive maintenance','Service is due at 90 days or 1,000 cycles, whichever comes first in this example.')+
+    card('<div class="row"><h2>'+esc(m.name)+'</h2>'+pill(m.status,m.status==='Due'?'warn':'')+'</div>'+
+      '<p>'+esc(m.id)+' · G05</p><div class="scroll"><table><tr><th>Last service</th><td>'+esc(date(m.last))+'</td></tr>'+
+      '<tr><th>Calendar due</th><td>'+esc(date(due))+'</td></tr><tr><th>Usage</th><td>'+m.usage+' / '+m.threshold+' cycles</td></tr></table></div>'+
+      (m.workId?'<p>Service task '+esc(m.workId)+' · Regional operations</p>':'')+
+      (role==='hq'?actions(btn('Simulate 60 cycles','addCycles()')+
+        (m.status==='Due'?btn('Confirm AMC booking','bookService()',true):'')+
+        (m.status==='Booked'?btn('Record service completion','completeService()',true):'')):''));
+}
+function scheduleService(){
+  const m=state.services[0];
+  if(m.status==='Scheduled'&&(now()>=m.last+90*86400000||m.usage>=m.threshold)){
+    m.status='Due';m.workId='AMC-'+(++state.next);log('Service task assigned '+m.workId);save();return true;
+  }
+  return false;
+}
+function addCycles(){if(!permitted('hq'))return;state.services[0].usage+=60;scheduleService();changed('Usage updated. Service due rule evaluated.');}
+function bookService(){if(!permitted('hq')||state.services[0].status!=='Due')return;state.services[0].status='Booked';log('AMC booking confirmed');changed('AMC booking recorded.');}
+function completeService(){
+  if(!permitted('hq')||state.services[0].status!=='Booked')return;
+  const m=state.services[0];m.last=now();m.usage=0;m.status='Scheduled';m.workId='';
+  log('Service completion recorded');changed('Service completed. Next interval scheduled.');
+}
+function library(){
+  const items=[['SOP','Machine shutdown checklist','Follow the approved store safety procedure. Contact equipment support for repairs.'],
+    ['Training','Garment intake','Record garment condition, attach the store tag and issue the collection receipt.'],
+    ['Notice','Supply cutoff','Check the current delivery calendar before ordering routine supplies.'],
+    ['Marketing','Store poster guide','Use the approved logo and current brand palette.']];
+  return head('Published resources','Training & notices','Current resources for the store.')+
+    grid(items.map(([type,title,body],i)=>card(pill(type)+'<h3>'+title+'</h3>'+
+      '<details><summary>Open resource</summary><p>'+body+'</p>'+(i===3?btn('Download sample guide','downloadGuide()'):'')+'</details>')).join(''));
+}
+function downloadGuide(){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['AnyDry sample poster guide\nUse the approved logo and current brand palette.'],{type:'text/plain'}));
+  a.download='AnyDry_sample_poster_guide.txt';a.click();URL.revokeObjectURL(a.href);
+}
+function showPhotoDraft(id){
+  const t=state.tasks.find(x=>x.id===id),el=$('preview-'+id);if(!el||!t)return;
+  const photos=t.draftPhotos||[];
+  el.innerHTML=photos.map(p=>'<div><img src="'+esc(p.url)+'" alt="Draft evidence"><small>'+esc(date(p.at))+'</small></div>').join('')+
+    (photos.length?'<div><button type="button" onclick="clearPhotos(\''+id+'\')">Clear draft</button></div>':'');
+}
+function restorePhotoDrafts(){for(const t of state.tasks)showPhotoDraft(t.id);}
+function clearPhotos(id){
+  const t=state.tasks.find(x=>x.id===id);if(!t)return;t.draftPhotos=[];delete pendingPhotos[id];save();showPhotoDraft(id);
+}
+function restoreTicketDraft(){
+  const d=state.ticketDrafts?.[role]||{};
+  if(!d.category)return;
+  $('category').value=d.category;$('impact').value=d.impact||'Routine';$('machine').value=d.machine||'';$('detail').value=d.detail||'';toggleMachine();
+}
+let draftTimer;
+document.addEventListener('input',e=>{
+  if(page!=='Requests'||!permitted('owner','staff')||!$('category'))return;
+  state.ticketDrafts=state.ticketDrafts||{};
+  state.ticketDrafts[role]={category:$('category').value,impact:$('impact').value,machine:$('machine').value,detail:$('detail').value};
+  clearTimeout(draftTimer);draftTimer=setTimeout(save,250);
+});
+function start(){
+  ensureBookingState();
+  ensureCustodyState();
+  ensureFinanceState();
+  render();
+  if(online()){scheduleService();sync();}
+  window.addEventListener('online',()=>{if(online()){scheduleService();sync();}});
+  window.addEventListener('offline',render);
+  setInterval(()=>{
+    if(!online())return;
+    const before=state.events.length;
+    evaluate();const scheduled=scheduleService(),bookingChanged=bookingSweep(),financeChanged=financeRefresh();
+    if((scheduled||bookingChanged||financeChanged||state.events.length!==before)&&!document.activeElement?.closest('form'))render();
+  },30000);
+}
+(async()=>{
+  try{db=await openDB();state=(await readState())||initial();clockOffset=state.demoOffset||0;}
+  catch(e){state=initial();storageWarning='Local storage is unavailable. Drafts will be lost when this page closes.';}
+  start();
+  if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
+    /* The portable file already contains the app shell. */
+  }
+})();
+
+</script>
+</body></html>
